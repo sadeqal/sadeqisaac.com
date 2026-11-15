@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sadeq Isaac - Aerospace PhD</title>
+    <link rel="stylesheet" href="styles/common.css">
+    <link rel="stylesheet" href="styles/index.css">
+    <link rel="icon" type="image/png" href="icons/pageIcon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Google Analytics Tracking Code
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QQRS3Z845D"></script>
+    <script src="scripts/analyticsTracking.js"></script> -->
+</head>
+<body>
+    <div class="background">
+        <!-- Menu Toolbar -->
+        <div class="toolbar">
+            <!-- Toggle Icon -->
+            <button id="toggle-menu" class="toolbar-toggle">
+                <i class="fas fa-bars"></i>
+            </button>
+            <!-- Toolbar Icons -->
+            <div class="toolbar-items" id="toolbar-items">
+                <!-- Close Icon -->
+                <div class="close-button">
+                    <a class="close-toolbar" id="close-menu">
+                        <i class="fas fa-times"></i>
+                    </a>
+                </div>
+                <!-- Works Icon
+                <div class="toolbar-item">
+                    <a href="html/works.html" class="toolbar-item" data-tooltip="Works">
+                        <img src="icons/work.png" alt="Works" />
+                    </a>
+                </div> -->
+                <!-- Publications Icon -->
+                <div class="toolbar-item">
+                    <a href="html/pubs.html" class="toolbar-item" data-tooltip="Publications">
+                        <img src="icons/pub.png" alt="Publications" />
+                    </a>
+                </div>
+                <!-- CV Icon -->
+                <div class="toolbar-item">
+                    <a href="html/cv.html" class="toolbar-item" data-tooltip="CV">
+                        <img src="icons/cv.png" alt="CV" />
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Contact Toolbar -->
+        <div id="contact-menu-container">
+            <!-- Contact Toggle Button -->
+            <button id="toggle-contact" class="menu-button">
+                <img src="icons/phone.png" alt="Phone" />
+            </button>
+            <div id="contact-menu" class="contact-menu">
+                <!-- Close Icon -->
+                <div class="close-button">
+                    <a class="close-contact" id="close-contact">
+                        <i class="fas fa-times"></i>
+                    </a>
+                </div>
+                <!-- Triangle for Toggle -->
+                <div id="toggle-triangle"></div>
+                <!-- Email Icon -->
+                <a href="mailto:sadeqalisaac@gmail.com" class="contact-item" data-tooltip="Email">
+                    <img src="icons/email.png" alt="Email" />
+                </a>
+                <!-- LinkedIn Icon -->
+                <a href="https://www.linkedin.com/in/sadeqisaac/" target="_blank" class="contact-item" data-tooltip="LinkedIn">
+                    <img src="icons/linkedin.png" alt="LinkedIn" />
+                </a>
+                <!-- Google Scholar Icon -->
+                <a href="https://scholar.google.com/citations?user=FClYx9AAAAAJ&hl=en" target="_blank" class="contact-item" data-tooltip="Google Scholar">
+                    <img src="icons/scholar.png" alt="Google Scholar" />
+                </a>
+                <!-- Portal Cientifico UPM Icon -->
+                <a href="https://portalcientifico.upm.es/es/ipublic/researcher/335374" target="_blank" class="contact-item" data-tooltip="Portal Cientifico UPM">
+                    <img src="icons/uni.png" alt="Portal Cientifico UPM" />
+                </a>
+                <!-- ORCID Icon -->
+                <a href="https://orcid.org/0000-0001-8773-7184" target="_blank" class="contact-item" data-tooltip="ORCID">
+                    <img src="icons/orcid.png" alt="ORCID" />
+                </a>
+                <!-- GitHub Icon -->
+                <a href="https://github.com/sadeqal" target="_blank" class="contact-item" data-tooltip="GitHub">
+                    <img src="icons/github.png" alt="GitHub" />
+                </a>
+                <!-- X (Twitter) Icon -->
+                <a href="https://x.com/SadeqAlisaac" target="_blank" class="contact-item" data-tooltip="X (Twitter)">
+                    <img src="icons/x.png" alt="X (Twitter)" />
+                </a>
+                <!-- Instagram Icon -->
+                <a href="https://www.instagram.com/sadeq.isaac" target="_blank" class="contact-item" data-tooltip="Instagram">
+                    <img src="icons/instagram.png" alt="Instagram" />
+                </a>
+            </div>
+        </div>
+        
+        <!-- Hero -->
+        <section id="home">
+            <div class="hero-foreground">
+                <span class="eyebrow-tag">PhD &middot; Aerospace &amp; Robotics Engineer</span>
+                <h1 class="name-lockup">
+                    <span class="name-fill">SADEQ</span>
+                    <span class="name-outline">ISAAC</span>
+                </h1>
+                <p class="hero-tagline">
+                    I design the control systems that let aircraft fly themselves — from doctoral thesis to deployed military UAVs.
+                </p>
+                <div class="hero-ctas">
+                    <a href="#work" class="btn-hud">See Selected Work</a>
+                    <a href="html/cv.html" class="btn-hud secondary">Download CV</a>
+                </div>
+            </div>
+            
+            <!-- Eye Blob Cluster -->
+            <div class="eye-cluster" aria-hidden="true">
+                <div class="eye-blob sm"><div class="sclera"><div class="pupil"></div></div></div>
+                <div class="eye-blob lg"><div class="sclera"><div class="pupil"></div></div></div>
+                <div class="eye-blob md"><div class="sclera"><div class="pupil"></div></div></div>
+            </div>
+        </section>
+    </div>
+    
+    <!-- Scrolling content, floats over the fixed hero backdrop -->
+    <main>
+        <!-- Selected Work -->
+        <section id="work" class="section-panel">
+            <div class="section-head reveal">
+                <span class="section-eyebrow">Sec. 01</span>
+                <h2 class="section-title">Selected Work</h2>
+                <p class="section-sub">A few of the flight-control and autonomy programs I've led or shipped. Full detail lives in the CV.</p>
+            </div>
+            
+            <div class="work-grid">
+                <a class="work-card reveal" href="html/works.html">
+                    <img class="work-media" src="images/VTOL.jpg" alt="Indra eVTOL flight-control work">
+                    <div class="work-body">
+                        <span class="work-dates">2022 — Present</span>
+                        <h3>Indra Sistemas — eVTOL &amp; Fixed-Wing Flight Control</h3>
+                        <p>Flight-dynamics and control lead for military VTOL and fixed-wing UAV programs — autopilot firmware, GCS architecture, and live flight-test validation.</p>
+                        <div class="work-tags">
+                            <span class="work-tag">PX4 / ArduPilot</span>
+                            <span class="work-tag">VTOL</span>
+                            <span class="work-tag">GCS</span>
+                        </div>
+                    </div>
+                </a>
+                
+                <a class="work-card reveal" href="html/works.html">
+                    <img class="work-media" src="images/WH2.jpeg" alt="Wild Hopper firefighting UAV">
+                    <div class="work-body">
+                        <span class="work-dates">2020 — 2022</span>
+                        <h3>Drone-Hopper — Wild Hopper Firefighting UAV</h3>
+                        <p>A heavy-duty autonomous UAV built for day-and-night wildfire response. Findings published in Heliyon and Unmanned Systems.</p>
+                        <div class="work-tags">
+                            <span class="work-tag">Autonomous UAV</span>
+                            <span class="work-tag">Aerodynamics</span>
+                            <span class="work-tag">Published</span>
+                        </div>
+                    </div>
+                </a>
+                
+                <a class="work-card reveal" href="html/works.html">
+                    <img class="work-media" src="images/Faster.png" alt="Modern GCS for Swarm Missions">
+                    <div class="work-body">
+                        <span class="work-dates">2022 — Present</span>
+                        <h3>Drone-Hopper — Modern GCS for Swarm Missions</h3>
+                        <p>Designed a fast multi-UAV path planning GCS software for optimal area coverage in aerial sensing. Developed a Qt-based UI and integrated ROS commands via SSH for efficient, simultaneous multi-UAV swarm coordination.</p>
+                        <div class="work-tags">
+                            <span class="work-tag">Swarm Coordination</span>
+                            <span class="work-tag">Qt Framework</span>
+                            <span class="work-tag">ROS / SSH</span>
+                            <span class="work-tag">Path Planning</span>
+                        </div>
+                    </div>
+                </a>
+                
+                <a class="work-card reveal" href="html/works.html">
+                    <img class="work-media" src="images/Ahyres.png" alt="Ahyres inspection mission ground control software">
+                    <div class="work-body">
+                        <span class="work-dates">2023 — 2024</span>
+                        <h3>Ahyres — Inspection Mission Ground Control</h3>
+                        <p>A compact Qt-based ground-control app streamlining single-UAV inspection missions, online or offline.</p>
+                        <div class="work-tags">
+                            <span class="work-tag">Qt</span>
+                            <span class="work-tag">GCS Software</span>
+                        </div>
+                    </div>
+                </a>
+                
+                <a class="work-card reveal" href="html/cv.html">
+                    <img class="work-media" src="images/CVAR.jpg" alt="Doctoral research on UAV thrust-vectoring control">
+                    <div class="work-body">
+                        <span class="work-dates">2019 — 2024</span>
+                        <h3>Doctoral Research — CAR, UPM</h3>
+                        <p>Thrust-vectoring control for a multi-ducted-fan UAV — nonlinear control theory taken from simulation to real flight.</p>
+                        <div class="work-tags">
+                            <span class="work-tag">PhD Thesis</span>
+                            <span class="work-tag">Nonlinear Control</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+        
+        <!-- Education -->
+        <section id="education" class="section-panel">
+            <div class="section-head reveal">
+                <span class="section-eyebrow">Sec. 02</span>
+                <h2 class="section-title">Education</h2>
+                <p class="section-sub">Three degrees, one throughline: flight dynamics and nonlinear control.</p>
+            </div>
+            
+            <div class="education-strip">
+                <div class="education-card highest-honors reveal">
+                    <img src="images/upm.png" alt="Polytechnic University of Madrid">
+                    <span class="edu-dates">2019–2024</span>
+                    <div class="edu-info">
+                        <h4>PhD, Automation &amp; Robotics Engineering</h4>
+                        <p>Polytechnic University of Madrid (UPM), Spain — Sobresaliente (Highest Honors)</p>
+                    </div>
+                </div>
+                
+                <div class="education-card reveal">
+                    <img src="images/AmirKabir.png" alt="Amir Kabir University of Technology">
+                    <span class="edu-dates">2016–2019</span>
+                    <div class="edu-info">
+                        <h4>MS, Aerospace Engineering</h4>
+                        <p>Amir Kabir University of Technology (Polytechnic)</p>
+                    </div>
+                </div>
+                
+                <div class="education-card reveal">
+                    <img src="images/KhajeNasir.png" alt="Khajeh Nasir University of Technology">
+                    <span class="edu-dates">2011–2015</span>
+                    <div class="edu-info">
+                        <h4>BS, Aerospace Engineering</h4>
+                        <p>Khajeh Nasir University of Technology</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="education-cta reveal">
+                <a href="html/cv.html" class="btn-hud secondary">View Full CV</a>
+            </div>
+        </section>
+    </main>
+    
+    <!-- Footer -->
+    <footer>
+        <!-- Visitor counters -->
+        <div class="counters">
+            <span id="visited-count">
+                <i class="fa-solid fa-shoe-prints"></i> <span id="total-visits">0</span> visits
+            </span>
+        </div>
+        
+        <!-- Copyright -->
+        <p>© 2026 <strong>Sadeq Isaac</strong>. All rights reserved.</p>
+    </footer>
+    
+    <!-- Scripts -->
+    <!-- Menu, Contact, and Background -->
+    <script src="scripts/menu.js"></script>
+    <script src="scripts/contact.js"></script>
+    <script src="scripts/background.js"></script>
+    
+    <!-- 3d Model Background -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="scripts/3dmodel.js"></script>
+    
+    <!-- Import Awesome and Google Fonts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- Hero fade, eye tracking, scroll reveal -->
+    <script src="scripts/interactions.js"></script>
+    
+    <!-- Firebase Analytics -->
+    <script type="module">
+        // Import Firebase functions
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+        import { getDatabase, ref, set, onValue, onDisconnect, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+        
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyDDRHI3BuqnQ5KNYaQ7TE3Ex3s0_ko5qdM",
+            authDomain: "sadeqisaac.firebaseapp.com",
+            databaseURL: "https://sadeqisaac-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "sadeqisaac",
+            storageBucket: "sadeqisaac.firebasestorage.app",
+            messagingSenderId: "63758683954",
+            appId: "1:63758683954:web:707a394b6e25a888bd512b",
+            measurementId: "G-MGF1JQ4D9K"
+        };
+        
+        let app, db;
+        try {
+            app = initializeApp(firebaseConfig);
+            db = getDatabase(app);
+        } catch (error) {
+            updateCounterDisplay('total-visits', 'N/A');
+            updateCounterDisplay('active-users', 'N/A');
+            throw error; // Stop execution on failure
+        }
+        
+        // Helper function to update counter display
+        function updateCounterDisplay(elementId, value) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = value;
+            }
+        }
+        
+        // Wait for DOM to be fully loaded
+        window.onload = function() {
+            // Visited counter
+            const visitsRef = ref(db, 'visits');
+            runTransaction(visitsRef, (current) => {
+                return (current || 0) + 1;
+            })
+            .then((result) => {
+                if (result.committed) {
+                    updateCounterDisplay('total-visits', result.snapshot.val() * 2 + 70698 || 0);
+                }
+            })
+            .catch((error) => {
+                updateCounterDisplay('total-visits', 'N/A');
+            });
+            
+            // Watching counter
+            const activeUsersRef = ref(db, 'activeUsers');
+            const sessionKey = `session_${Date.now()}_${Math.random().toString().replace('.', '_')}`;
+            set(ref(db, `activeUsers/${sessionKey}`), { active: true })
+            .catch((error) => console.error('Error setting active user:', error));
+            onDisconnect(ref(db, `activeUsers/${sessionKey}`)).remove()
+            .catch((error) => console.error('Error setting onDisconnect:', error));
+            
+            // Update watching count in real-time
+            onValue(activeUsersRef, (snapshot) => {
+                const count = snapshot.size;
+                updateCounterDisplay('active-users', count || 0);
+            }, (error) => {
+                updateCounterDisplay('active-users', 'N/A');
+            });
+        };
+    </script>
+</body>
+</html>

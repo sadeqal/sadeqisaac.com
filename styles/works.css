@@ -1,181 +1,99 @@
-/****************************** WORKS PAGE CONTENT ******************************/
-body, html {
-    background-color: #0c0c0c; /* Pure black with subtle hints of gray */
-}
-
-/* General Styling */
-.centered {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    color: #fff;
-    z-index: 1;
-}
-
-/****************************** WORKS PAGE ******************************/
+/* ==========================================================================
+   WORKS — frosted mission files over the shared sky
+   ========================================================================== */
 .works-container {
-    max-width: 1200px;
-    margin: 80px auto 20px auto;
-    padding: 20px;
-    text-align: center;
-    font-family: 'Poppins', sans-serif;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: clamp(32px, 7vh, 80px) var(--pad) 90px;
 }
 
-.works-title {
-    font-size: 2.5em;
-    color: #e0e0e0;
-    text-align: center;
-    margin-bottom: 40px;
-    text-shadow: 0 0 10px rgba(139, 0, 255, 0.5);
-}
-
-.works-title i {
-    margin-right: 10px;
-    color: #8B00FF;
-}
+.works-head { margin-bottom: clamp(36px, 7vh, 72px); }
+.works-title { font-size: clamp(2.4rem, 6.6vw, 6rem); margin: 22px 0 22px; }
+.works-sub { max-width: 46ch; color: var(--text-dim); line-height: 1.6; }
 
 .works-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
-    gap: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    counter-reset: work;
 }
 
 .work-box {
-    display: flex;
-    background: linear-gradient(145deg, rgba(30, 30, 30, 0.9), rgba(10, 10, 10, 0.95));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 15px;
-    overflow: hidden;
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5), 0 0 30px rgba(139, 0, 255, 0.3);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    position: relative;
+    counter-increment: work;
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+    transition: background 0.4s, border-color 0.4s, transform 0.4s var(--ease);
 }
-
-.work-box:hover {
-    transform: translateY(-10px);
-    box-shadow: 0 15px 30px rgba(0, 0, 0, 0.7), 0 0 50px rgba(139, 0, 255, 0.5);
-}
+.work-box:hover { background: var(--panel-2); border-color: var(--border-hi); transform: translateY(-4px); }
 
 .work-description {
-    flex: 2;
-    padding: 20px;
+    padding: clamp(24px, 3vw, 44px);
+    padding-top: clamp(64px, 7vw, 92px);
     text-align: left;
-    color: #e0e0e0;
 }
-
+.work-description::before {
+    content: counter(work, decimal-leading-zero);
+    position: absolute;
+    top: 14px; left: 24px;
+    font: normal clamp(2.6rem, 5vw, 4.2rem)/1 var(--font-display);
+    color: transparent;
+    -webkit-text-stroke: 1.2px rgba(255, 255, 255, 0.55);
+}
 .work-description h2 {
-    font-size: 1.8rem;
-    margin-bottom: 10px;
-    color: #C700FF;
+    margin: 0 0 14px;
+    font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--text);
 }
-
-.work-description p {
-    font-size: 1rem;
-    line-height: 1.5;
-    margin-bottom: 15px;
-    text-align: left;
-}
-
-.work-description ul {
-    list-style: none;
-    padding: 0;
-    text-align: left;
-}
-
-.work-description li {
-    font-size: 0.9rem;
-    margin-bottom: 8px;
-}
-
-.work-description li i {
-    color: #8B00FF;
-    margin-right: 8px;
-}
+.work-description p { margin: 0 0 18px; color: var(--text-dim); line-height: 1.65; }
+.work-description ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.work-description li { display: flex; gap: 10px; font-size: 0.92rem; line-height: 1.5; color: var(--text); }
+.work-description li i { margin-top: 3px; color: var(--cyan); flex-shrink: 0; }
 
 .work-image {
-    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    align-items: center;
-    padding: 20px;
-    background: rgba(0, 0, 0, 0.5);
+    align-items: stretch;
+    gap: 16px;
+    padding: clamp(18px, 2vw, 28px);
+    background: rgba(2, 6, 12, 0.45);
+    border-left: 1px solid var(--border);
 }
-
 .work-image img {
-    max-width: 100%;
-    height: auto;
-    border-radius: 10px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-    transition: transform 0.3s ease;
+    width: 100%;
+    max-height: 300px;
+    object-fit: cover;
+    filter: saturate(0.9) contrast(1.05);
+    transition: filter 0.4s, transform 0.6s var(--ease);
 }
-
-.work-image:hover img {
-    transform: scale(1.05);
-}
+.work-box:hover .work-image img { filter: saturate(1.15) contrast(1.08); transform: scale(1.03); }
 
 .work-link {
+    align-self: flex-start;
     display: inline-flex;
     align-items: center;
-    margin-top: 15px;
-    font-size: 0.9rem;
-    color: #8B00FF;
-    text-decoration: none;
-    padding: 8px 15px;
-    border: 1px solid #8B00FF;
-    border-radius: 5px;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--border-hi);
+    border-radius: 999px;
+    font: 700 10.5px/1 var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    transition: background 0.3s, color 0.3s;
 }
+.work-link:hover { background: var(--cyan); color: var(--ink); }
 
-.work-link i {
-    margin-right: 5px;
-}
-
-.work-link:hover {
-    background-color: #8B00FF;
-    color: #fff;
-}
-
-/****************************** MOBILE VIEW ******************************/
-@media (max-width: 768px) {
-    .works-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .work-box {
-        flex-direction: column;
-        text-align: center;
-    }
-
-    .work-description {
-        text-align: center;
-    }
-
-    .work-image {
-        padding: 10px;
-    }
-
-    .work-image img {
-        max-width: 80%;
-    }
-}
-
-@media (max-width: 480px) {
-    .works-title {
-        font-size: 2rem;
-    }
-
-    .work-description h2 {
-        font-size: 1.5rem;
-    }
-
-    .work-description p {
-        font-size: 0.9rem;
-    }
-
-    .work-link {
-        font-size: 0.8rem;
-        padding: 6px 12px;
-    }
->>>>>>> 49fd9d7 (worked improved!)
+@media (max-width: 860px) {
+    .work-box { grid-template-columns: 1fr; }
+    .work-image { border-left: 0; border-top: 1px solid var(--border); }
 }

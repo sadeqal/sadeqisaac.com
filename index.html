@@ -4,285 +4,297 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sadeq Isaac - Aerospace PhD</title>
-    <link rel="stylesheet" href="styles/common.css">
-    <link rel="stylesheet" href="styles/index.css">
+    <meta name="description" content="Sadeq Isaac — PhD aerospace & robotics engineer. Flight control, autonomy and ground-control software for military UAVs and eVTOLs.">
+    <meta name="theme-color" content="#000000">
     <link rel="icon" type="image/png" href="icons/pageIcon.png">
+    <link rel="stylesheet" href="styles/index.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Google Analytics Tracking Code
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QQRS3Z845D"></script>
-    <script src="scripts/analyticsTracking.js"></script> -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <noscript><style>#preloader{display:none}</style></noscript>
 </head>
-<body>
-    <div class="background">
-        <!-- Menu Toolbar -->
-        <div class="toolbar">
-            <!-- Toggle Icon -->
-            <button id="toggle-menu" class="toolbar-toggle">
-                <i class="fas fa-bars"></i>
-            </button>
-            <!-- Toolbar Icons -->
-            <div class="toolbar-items" id="toolbar-items">
-                <!-- Close Icon -->
-                <div class="close-button">
-                    <a class="close-toolbar" id="close-menu">
-                        <i class="fas fa-times"></i>
-                    </a>
-                </div>
-                <!-- Works Icon
-                <div class="toolbar-item">
-                    <a href="html/works.html" class="toolbar-item" data-tooltip="Works">
-                        <img src="icons/work.png" alt="Works" />
-                    </a>
-                </div> -->
-                <!-- Publications Icon -->
-                <div class="toolbar-item">
-                    <a href="html/pubs.html" class="toolbar-item" data-tooltip="Publications">
-                        <img src="icons/pub.png" alt="Publications" />
-                    </a>
-                </div>
-                <!-- CV Icon -->
-                <div class="toolbar-item">
-                    <a href="html/cv.html" class="toolbar-item" data-tooltip="CV">
-                        <img src="icons/cv.png" alt="CV" />
-                    </a>
-                </div>
+<body data-shell="off">
+
+    <!-- Pre-flight boot sequence -->
+    <div id="preloader" aria-hidden="true">
+        <div class="pl-top"><span>S.ISAAC // FLIGHT DECK</span><span><b id="pl-pct">000</b>%</span></div>
+        <ul class="pl-log" id="pl-log"></ul>
+        <div class="pl-clear" id="pl-clear">Cleared for takeoff</div>
+        <div class="pl-bar"><i id="pl-bar"></i></div>
+    </div>
+
+    <!-- Fixed world: sky, clouds, stars, aircraft -->
+    <div class="sky" id="sky" aria-hidden="true"></div>
+    <div class="sun" id="sun" aria-hidden="true"></div>
+    <canvas id="terrain" class="terrain" aria-hidden="true"></canvas>
+    <div class="clouds" id="clouds" aria-hidden="true"></div>
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <canvas id="hud" aria-hidden="true"></canvas>
+    <div id="gl" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="reticle" id="reticle" aria-hidden="true"><i></i><b id="reticle-label"></b></div>
+    <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+
+    <!-- Navigation -->
+    <header class="nav">
+        <a class="nav-brand" href="#hero" data-cursor="TOP"><span class="dot"></span>Sadeq Isaac</a>
+        <nav class="nav-links" aria-label="Primary">
+            <a href="#work" data-cursor="GO">Work</a>
+            <a href="#stages" data-cursor="GO" class="hide-xs">Education</a>
+            <a href="html/pubs.html" data-cursor="OPEN">Publications</a>
+            <a href="html/cv.html" data-cursor="OPEN">CV</a>
+            <a href="#contact" class="nav-cta" data-cursor="GO">Contact</a>
+        </nav>
+    </header>
+
+    <!-- HUD: altitude ladder (left) + telemetry (right) -->
+    <aside class="hud hud-alt" aria-hidden="true">
+        <div class="ladder" id="ladder"><b class="marker" id="ladder-marker"></b></div>
+    </aside>
+    <aside class="hud hud-tel" aria-hidden="true">
+        <div><span>Phase</span><b id="t-phase">Troposphere</b></div>
+        <div><span>Alt</span><b id="t-alt">0</b> m</div>
+        <div><span>V/S</span><b id="t-vs">+0</b> m/s</div>
+    </aside>
+
+    <main id="top">
+
+        <!-- HERO -->
+        <section id="hero" class="hero">
+            <div class="hero-meta" data-intro>
+                <span class="eyebrow">PhD &middot; Aerospace &amp; Robotics Engineer</span>
+                <span class="coords">Madrid &middot; ES</span>
             </div>
-        </div>
-        
-        <!-- Contact Toolbar -->
-        <div id="contact-menu-container">
-            <!-- Contact Toggle Button -->
-            <button id="toggle-contact" class="menu-button">
-                <img src="icons/phone.png" alt="Phone" />
-            </button>
-            <div id="contact-menu" class="contact-menu">
-                <!-- Close Icon -->
-                <div class="close-button">
-                    <a class="close-contact" id="close-contact">
-                        <i class="fas fa-times"></i>
-                    </a>
+
+            <div class="hero-bottom">
+                <div class="hero-id">
+                    <h1 class="wordmark" aria-label="Sadeq Isaac">
+                        <span class="fill" data-split>Sadeq</span> <span class="outline" data-split>Isaac</span>
+                    </h1>
+                    <p class="hero-tagline" data-intro>
+                        I design the control systems that let aircraft fly themselves — from doctoral thesis to deployed military UAVs.
+                    </p>
+                    <div class="hero-ctas" data-intro>
+                        <a href="#work" class="btn-hud" data-cursor="GO">See Selected Work</a>
+                        <a href="html/cv.html" class="btn-hud secondary" data-cursor="OPEN">Download CV</a>
+                    </div>
                 </div>
-                <!-- Triangle for Toggle -->
-                <div id="toggle-triangle"></div>
-                <!-- Email Icon -->
-                <a href="mailto:sadeqalisaac@gmail.com" class="contact-item" data-tooltip="Email">
-                    <img src="icons/email.png" alt="Email" />
-                </a>
-                <!-- LinkedIn Icon -->
-                <a href="https://www.linkedin.com/in/sadeqisaac/" target="_blank" class="contact-item" data-tooltip="LinkedIn">
-                    <img src="icons/linkedin.png" alt="LinkedIn" />
-                </a>
-                <!-- Google Scholar Icon -->
-                <a href="https://scholar.google.com/citations?user=FClYx9AAAAAJ&hl=en" target="_blank" class="contact-item" data-tooltip="Google Scholar">
-                    <img src="icons/scholar.png" alt="Google Scholar" />
-                </a>
-                <!-- Portal Cientifico UPM Icon -->
-                <a href="https://portalcientifico.upm.es/es/ipublic/researcher/335374" target="_blank" class="contact-item" data-tooltip="Portal Cientifico UPM">
-                    <img src="icons/uni.png" alt="Portal Cientifico UPM" />
-                </a>
-                <!-- ORCID Icon -->
-                <a href="https://orcid.org/0000-0001-8773-7184" target="_blank" class="contact-item" data-tooltip="ORCID">
-                    <img src="icons/orcid.png" alt="ORCID" />
-                </a>
-                <!-- GitHub Icon -->
-                <a href="https://github.com/sadeqal" target="_blank" class="contact-item" data-tooltip="GitHub">
-                    <img src="icons/github.png" alt="GitHub" />
-                </a>
-                <!-- X (Twitter) Icon -->
-                <a href="https://x.com/SadeqAlisaac" target="_blank" class="contact-item" data-tooltip="X (Twitter)">
-                    <img src="icons/x.png" alt="X (Twitter)" />
-                </a>
-                <!-- Instagram Icon -->
-                <a href="https://www.instagram.com/sadeq.isaac" target="_blank" class="contact-item" data-tooltip="Instagram">
-                    <img src="icons/instagram.png" alt="Instagram" />
-                </a>
-            </div>
-        </div>
-        
-        <!-- Hero -->
-        <section id="home">
-            <div class="hero-foreground">
-                <span class="eyebrow-tag">PhD &middot; Aerospace &amp; Robotics Engineer</span>
-                <h1 class="name-lockup">
-                    <span class="name-fill">SADEQ</span>
-                    <span class="name-outline">ISAAC</span>
-                </h1>
-                <p class="hero-tagline">
-                    I design the control systems that let aircraft fly themselves — from doctoral thesis to deployed military UAVs.
-                </p>
-                <div class="hero-ctas">
-                    <a href="#work" class="btn-hud">See Selected Work</a>
-                    <a href="html/cv.html" class="btn-hud secondary">Download CV</a>
-                </div>
-            </div>
-            
-            <!-- Eye Blob Cluster -->
-            <div class="eye-cluster" aria-hidden="true">
-                <div class="eye-blob sm"><div class="sclera"><div class="pupil"></div></div></div>
-                <div class="eye-blob lg"><div class="sclera"><div class="pupil"></div></div></div>
-                <div class="eye-blob md"><div class="sclera"><div class="pupil"></div></div></div>
+                <div class="scroll-cue" data-intro><span>Move the mouse &middot; Scroll to climb</span><i></i></div>
             </div>
         </section>
-    </div>
-    
-    <!-- Scrolling content, floats over the fixed hero backdrop -->
-    <main>
-        <!-- Selected Work -->
-        <section id="work" class="section-panel">
-            <div class="section-head reveal">
-                <span class="section-eyebrow">Sec. 01</span>
-                <h2 class="section-title">Selected Work</h2>
-                <p class="section-sub">A few of the flight-control and autonomy programs I've led or shipped. Full detail lives in the CV.</p>
+
+        <!-- MARQUEE -->
+        <div class="marquee" aria-hidden="true">
+            <div class="marquee-row outline" data-dir="1">
+                <div class="marquee-set"><span>PX4</span><em>✦</em><span>ArduPilot</span><em>✦</em><span>Nonlinear Control</span><em>✦</em><span>Thrust Vectoring</span><em>✦</em><span>VTOL</span><em>✦</em><span>MAVLink</span><em>✦</em><span>ROS</span><em>✦</em><span>Qt</span><em>✦</em></div>
+                <div class="marquee-set"><span>PX4</span><em>✦</em><span>ArduPilot</span><em>✦</em><span>Nonlinear Control</span><em>✦</em><span>Thrust Vectoring</span><em>✦</em><span>VTOL</span><em>✦</em><span>MAVLink</span><em>✦</em><span>ROS</span><em>✦</em><span>Qt</span><em>✦</em></div>
             </div>
-            
-            <div class="work-grid">
-                <a class="work-card reveal" href="html/works.html">
-                    <img class="work-media" src="images/VTOL.jpg" alt="Indra eVTOL flight-control work">
-                    <div class="work-body">
-                        <span class="work-dates">2022 — Present</span>
+            <div class="marquee-row solid" data-dir="-1">
+                <div class="marquee-set"><span>Flight Dynamics</span><em>✦</em><span>Autopilot Firmware</span><em>✦</em><span>Ground Control</span><em>✦</em><span>Swarm Coordination</span><em>✦</em><span>Path Planning</span><em>✦</em><span>Flight Test</span><em>✦</em><span>Multi-Ducted-Fan</span><em>✦</em></div>
+                <div class="marquee-set"><span>Flight Dynamics</span><em>✦</em><span>Autopilot Firmware</span><em>✦</em><span>Ground Control</span><em>✦</em><span>Swarm Coordination</span><em>✦</em><span>Path Planning</span><em>✦</em><span>Flight Test</span><em>✦</em><span>Multi-Ducted-Fan</span><em>✦</em></div>
+            </div>
+        </div>
+
+        <!-- MANIFESTO -->
+        <section id="manifesto" class="manifesto">
+            <span class="sec-tag scramble" data-reveal>[ 01 — Mission ]</span>
+            <p class="manifesto-text" id="manifesto-text">
+                From nonlinear control theory to firmware to flight test, I build the <em>brains of unmanned aircraft</em> — and then I put them in the air to <em>prove they fly</em>.
+            </p>
+            <div class="stats">
+                <div class="stat" data-reveal><b><span data-count="3">0</span></b><span>Degrees in aerospace &amp; control</span></div>
+                <div class="stat" data-reveal><b><span data-count="5">0</span></b><span>Flagship programs below</span></div>
+                <div class="stat" data-reveal><b><span data-count="15">0</span><small>yrs</small></b><span>Since the first aerospace class</span></div>
+            </div>
+        </section>
+
+        <!-- SELECTED WORK (pinned, horizontal) -->
+        <section id="work" class="work">
+            <div class="work-track" id="work-track">
+
+                <div class="work-head">
+                    <span class="sec-tag scramble">[ 02 — Flight Log ]</span>
+                    <h2 class="display">Selected<br><span class="outline">Work</span></h2>
+                    <p>Flight-control and autonomy programs I've led or shipped. Full detail lives in the CV.</p>
+                    <div class="work-hint"><span>Keep scrolling</span><i></i></div>
+                </div>
+
+                <a class="mission" href="html/works.html" data-cursor="OPEN">
+                    <div class="mission-media"><img src="images/VTOL.jpg" alt="Indra eVTOL flight-control work" decoding="async"><span class="mission-no">01</span></div>
+                    <div class="mission-body">
+                        <span class="mission-dates">2022 — Present</span>
                         <h3>Indra Sistemas — eVTOL &amp; Fixed-Wing Flight Control</h3>
                         <p>Flight-dynamics and control lead for military VTOL and fixed-wing UAV programs — autopilot firmware, GCS architecture, and live flight-test validation.</p>
-                        <div class="work-tags">
-                            <span class="work-tag">PX4 / ArduPilot</span>
-                            <span class="work-tag">VTOL</span>
-                            <span class="work-tag">GCS</span>
-                        </div>
+                        <div class="tags"><span>PX4 / ArduPilot</span><span>VTOL</span><span>GCS</span></div>
                     </div>
                 </a>
-                
-                <a class="work-card reveal" href="html/works.html">
-                    <img class="work-media" src="images/WH2.jpeg" alt="Wild Hopper firefighting UAV">
-                    <div class="work-body">
-                        <span class="work-dates">2020 — 2022</span>
+
+                <a class="mission" href="html/works.html" data-cursor="OPEN">
+                    <div class="mission-media"><img src="images/WH2.jpeg" alt="Wild Hopper firefighting UAV" decoding="async"><span class="mission-no">02</span></div>
+                    <div class="mission-body">
+                        <span class="mission-dates">2020 — 2022</span>
                         <h3>Drone-Hopper — Wild Hopper Firefighting UAV</h3>
                         <p>A heavy-duty autonomous UAV built for day-and-night wildfire response. Findings published in Heliyon and Unmanned Systems.</p>
-                        <div class="work-tags">
-                            <span class="work-tag">Autonomous UAV</span>
-                            <span class="work-tag">Aerodynamics</span>
-                            <span class="work-tag">Published</span>
-                        </div>
+                        <div class="tags"><span>Autonomous UAV</span><span>Aerodynamics</span><span>Published</span></div>
                     </div>
                 </a>
-                
-                <a class="work-card reveal" href="html/works.html">
-                    <img class="work-media" src="images/Faster.png" alt="Modern GCS for Swarm Missions">
-                    <div class="work-body">
-                        <span class="work-dates">2022 — Present</span>
+
+                <a class="mission" href="html/works.html" data-cursor="OPEN">
+                    <div class="mission-media"><img src="images/Faster.png" alt="Modern GCS for Swarm Missions" decoding="async"><span class="mission-no">03</span></div>
+                    <div class="mission-body">
+                        <span class="mission-dates">2022 — Present</span>
                         <h3>Drone-Hopper — Modern GCS for Swarm Missions</h3>
                         <p>Designed a fast multi-UAV path planning GCS software for optimal area coverage in aerial sensing. Developed a Qt-based UI and integrated ROS commands via SSH for efficient, simultaneous multi-UAV swarm coordination.</p>
-                        <div class="work-tags">
-                            <span class="work-tag">Swarm Coordination</span>
-                            <span class="work-tag">Qt Framework</span>
-                            <span class="work-tag">ROS / SSH</span>
-                            <span class="work-tag">Path Planning</span>
-                        </div>
+                        <div class="tags"><span>Swarm Coordination</span><span>Qt Framework</span><span>ROS / SSH</span><span>Path Planning</span></div>
                     </div>
                 </a>
-                
-                <a class="work-card reveal" href="html/works.html">
-                    <img class="work-media" src="images/Ahyres.png" alt="Ahyres inspection mission ground control software">
-                    <div class="work-body">
-                        <span class="work-dates">2023 — 2024</span>
+
+                <a class="mission" href="html/works.html" data-cursor="OPEN">
+                    <div class="mission-media"><img src="images/Ahyres.png" alt="Ahyres inspection mission ground control software" decoding="async"><span class="mission-no">04</span></div>
+                    <div class="mission-body">
+                        <span class="mission-dates">2023 — 2024</span>
                         <h3>Ahyres — Inspection Mission Ground Control</h3>
                         <p>A compact Qt-based ground-control app streamlining single-UAV inspection missions, online or offline.</p>
-                        <div class="work-tags">
-                            <span class="work-tag">Qt</span>
-                            <span class="work-tag">GCS Software</span>
-                        </div>
+                        <div class="tags"><span>Qt</span><span>GCS Software</span></div>
                     </div>
                 </a>
-                
-                <a class="work-card reveal" href="html/cv.html">
-                    <img class="work-media" src="images/CVAR.jpg" alt="Doctoral research on UAV thrust-vectoring control">
-                    <div class="work-body">
-                        <span class="work-dates">2019 — 2024</span>
+
+                <a class="mission" href="html/cv.html" data-cursor="OPEN">
+                    <div class="mission-media"><img src="images/CVAR.jpg" alt="Doctoral research on UAV thrust-vectoring control" decoding="async"><span class="mission-no">05</span></div>
+                    <div class="mission-body">
+                        <span class="mission-dates">2019 — 2024</span>
                         <h3>Doctoral Research — CAR, UPM</h3>
                         <p>Thrust-vectoring control for a multi-ducted-fan UAV — nonlinear control theory taken from simulation to real flight.</p>
-                        <div class="work-tags">
-                            <span class="work-tag">PhD Thesis</span>
-                            <span class="work-tag">Nonlinear Control</span>
-                        </div>
+                        <div class="tags"><span>PhD Thesis</span><span>Nonlinear Control</span></div>
                     </div>
                 </a>
+
+            </div>
+            <div class="work-progress" aria-hidden="true"><i id="work-bar"></i></div>
+        </section>
+
+        <!-- EDUCATION AS ROCKET STAGING (pinned) -->
+        <section id="stages" class="stages">
+            <div class="stage-streaks" id="stage-streaks" aria-hidden="true"></div>
+
+            <div class="rocket-wrap" aria-hidden="true">
+                <svg id="rocket" viewBox="0 0 200 660" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+                    <defs>
+                        <linearGradient id="flameG" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#ffffff"/>
+                            <stop offset=".3" stop-color="#ffb020"/>
+                            <stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Stage III: payload -->
+                    <g class="stg stg3">
+                        <path d="M86 190 L114 190 L119 203 L81 203 Z"/>
+                        <g class="fl fl3"><path d="M88 205 L112 205 L100 270 Z" fill="url(#flameG)" stroke="none"/></g>
+                        <path class="body" d="M100 8 C122 48 130 98 130 190 L70 190 C70 98 78 48 100 8 Z"/>
+                        <circle cx="100" cy="112" r="12"/>
+                        <circle cx="100" cy="112" r="6" class="accent"/>
+                        <path d="M70 150 H130"/>
+                        <text x="100" y="176" text-anchor="middle" class="lbl">S-III</text>
+                    </g>
+
+                    <!-- Stage II -->
+                    <g class="stg stg2">
+                        <path d="M82 382 L118 382 L123 396 L77 396 Z"/>
+                        <g class="fl fl2"><path d="M85 398 L115 398 L100 470 Z" fill="url(#flameG)" stroke="none"/></g>
+                        <path class="body" d="M70 192 L130 192 L134 382 L66 382 Z"/>
+                        <path d="M66 330 L38 392 L66 382 Z"/>
+                        <path d="M134 330 L162 392 L134 382 Z"/>
+                        <path d="M69 232 H131"/>
+                        <path d="M67 342 H133"/>
+                        <text x="100" y="292" text-anchor="middle" class="lbl">S-II</text>
+                    </g>
+
+                    <!-- Stage I -->
+                    <g class="stg stg1">
+                        <path class="body" d="M66 384 L134 384 L138 548 L62 548 Z"/>
+                        <path d="M62 470 L16 566 L62 548 Z"/>
+                        <path d="M138 470 L184 566 L138 548 Z"/>
+                        <path d="M76 548 L124 548 L134 572 L66 572 Z"/>
+                        <path d="M65 424 H135"/>
+                        <path d="M63 520 H137"/>
+                        <text x="100" y="476" text-anchor="middle" class="lbl">S-I</text>
+                        <g class="fl fl1"><path d="M70 574 L130 574 L100 660 Z" fill="url(#flameG)" stroke="none"/></g>
+                    </g>
+
+                    <ellipse class="orbit" cx="100" cy="110" rx="96" ry="26" transform="rotate(-18 100 110)" pathLength="1"/>
+                </svg>
+            </div>
+
+            <div class="stage-panel">
+                <span class="sec-tag scramble">[ 03 — Staging ]</span>
+                <h2 class="display">Back down<br><span class="outline">the stack</span></h2>
+
+                <div class="stage-cards" id="stage-cards">
+                    <article class="stage-card final">
+                        <div class="stage-meta"><span>Stage 03 &middot; Orbit</span><span>2019 – 2024</span></div>
+                        <div class="stage-body">
+                            <img src="images/upm.png" alt="Polytechnic University of Madrid">
+                            <div><h3>PhD, Automation &amp; Robotics Engineering</h3><p>Polytechnic University of Madrid (UPM), Spain — Sobresaliente (Highest Honors)</p></div>
+                        </div>
+                        <a href="html/cv.html" class="btn-hud" data-cursor="OPEN">View Full CV</a>
+                    </article>
+                    <article class="stage-card">
+                        <div class="stage-meta"><span>Stage 02</span><span>2016 – 2019</span></div>
+                        <div class="stage-body">
+                            <img src="images/AmirKabir.png" alt="Amir Kabir University of Technology">
+                            <div><h3>MS, Aerospace Engineering</h3><p>Amir Kabir University of Technology (Polytechnic)</p></div>
+                        </div>
+                    </article>
+                    <article class="stage-card">
+                        <div class="stage-meta"><span>Stage 01</span><span>2011 – 2015</span></div>
+                        <div class="stage-body">
+                            <img src="images/KhajeNasir.png" alt="Khajeh Nasir University of Technology">
+                            <div><h3>BS, Aerospace Engineering</h3><p>Khajeh Nasir University of Technology</p></div>
+                        </div>
+                    </article>
+                </div>
             </div>
         </section>
-        
-        <!-- Education -->
-        <section id="education" class="section-panel">
-            <div class="section-head reveal">
-                <span class="section-eyebrow">Sec. 02</span>
-                <h2 class="section-title">Education</h2>
-                <p class="section-sub">Three degrees, one throughline: flight dynamics and nonlinear control.</p>
-            </div>
-            
-            <div class="education-strip">
-                <div class="education-card highest-honors reveal">
-                    <img src="images/upm.png" alt="Polytechnic University of Madrid">
-                    <span class="edu-dates">2019–2024</span>
-                    <div class="edu-info">
-                        <h4>PhD, Automation &amp; Robotics Engineering</h4>
-                        <p>Polytechnic University of Madrid (UPM), Spain — Sobresaliente (Highest Honors)</p>
-                    </div>
-                </div>
-                
-                <div class="education-card reveal">
-                    <img src="images/AmirKabir.png" alt="Amir Kabir University of Technology">
-                    <span class="edu-dates">2016–2019</span>
-                    <div class="edu-info">
-                        <h4>MS, Aerospace Engineering</h4>
-                        <p>Amir Kabir University of Technology (Polytechnic)</p>
-                    </div>
-                </div>
-                
-                <div class="education-card reveal">
-                    <img src="images/KhajeNasir.png" alt="Khajeh Nasir University of Technology">
-                    <span class="edu-dates">2011–2015</span>
-                    <div class="edu-info">
-                        <h4>BS, Aerospace Engineering</h4>
-                        <p>Khajeh Nasir University of Technology</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="education-cta reveal">
-                <a href="html/cv.html" class="btn-hud secondary">View Full CV</a>
-            </div>
+
+        <!-- CONTACT -->
+        <section id="contact" class="contact">
+            <span class="sec-tag scramble" data-reveal>[ 04 — Clearance ]</span>
+            <h2 class="contact-title display" data-reveal>Got something<br>that needs to <span class="outline">fly</span>?</h2>
+
+            <a class="magnet" href="mailto:sadeqalisaac@gmail.com" data-magnet data-cursor="MAIL">
+                <span>sadeqalisaac@gmail.com</span><i>↗</i>
+            </a>
+
+            <ul class="link-rows">
+                <li><a href="https://www.linkedin.com/in/sadeqisaac/" target="_blank" rel="noopener" data-cursor="OPEN"><b>01</b><span>LinkedIn</span><i>↗</i></a></li>
+                <li><a href="https://scholar.google.com/citations?user=FClYx9AAAAAJ&hl=en" target="_blank" rel="noopener" data-cursor="OPEN"><b>02</b><span>Google Scholar</span><i>↗</i></a></li>
+                <li><a href="https://orcid.org/0000-0001-8773-7184" target="_blank" rel="noopener" data-cursor="OPEN"><b>03</b><span>ORCID</span><i>↗</i></a></li>
+                <li><a href="https://github.com/sadeqal" target="_blank" rel="noopener" data-cursor="OPEN"><b>04</b><span>GitHub</span><i>↗</i></a></li>
+                <li><a href="https://portalcientifico.upm.es/es/ipublic/researcher/335374" target="_blank" rel="noopener" data-cursor="OPEN"><b>05</b><span>UPM Portal</span><i>↗</i></a></li>
+                <li><a href="https://x.com/SadeqAlisaac" target="_blank" rel="noopener" data-cursor="OPEN"><b>06</b><span>X / Twitter</span><i>↗</i></a></li>
+                <li><a href="https://www.instagram.com/sadeq.isaac" target="_blank" rel="noopener" data-cursor="OPEN"><b>07</b><span>Instagram</span><i>↗</i></a></li>
+                <li><a href="html/pubs.html" data-cursor="OPEN"><b>08</b><span>Publications</span><i>→</i></a></li>
+            </ul>
+
+            <div class="bleed" aria-hidden="true"><span data-fit>Sadeq</span><span data-fit>Isaac</span></div>
         </section>
     </main>
-    
-    <!-- Footer -->
+
     <footer>
-        <!-- Visitor counters -->
-        <div class="counters">
-            <span id="visited-count">
-                <i class="fa-solid fa-shoe-prints"></i> <span id="total-visits">0</span> visits
-            </span>
-        </div>
-        
-        <!-- Copyright -->
-        <p>© 2026 <strong>Sadeq Isaac</strong>. All rights reserved.</p>
+        <span class="counters"><span id="visited-count"><b id="total-visits">0</b> visits</span></span>
+        <span>© 2026 <strong>Sadeq Isaac</strong>. All rights reserved.</span>
     </footer>
-    
-    <!-- Scripts -->
-    <!-- Menu, Contact, and Background -->
-    <script src="scripts/menu.js"></script>
-    <script src="scripts/contact.js"></script>
-    <script src="scripts/background.js"></script>
-    
-    <!-- 3d Model Background -->
+
+    <!-- Motion stack -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/loaders/GLTFLoader.js"></script>
-    <script src="scripts/3dmodel.js"></script>
-    
-    <!-- Import Awesome and Google Fonts -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
-    
-    <!-- Hero fade, eye tracking, scroll reveal -->
-    <script src="scripts/interactions.js"></script>
-    
+    <script src="scripts/shell.js"></script>
+    <script src="scripts/home.js"></script>
+
     <!-- Firebase Analytics -->
     <script type="module">
         // Import Firebase functions

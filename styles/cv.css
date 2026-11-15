@@ -4,9 +4,9 @@
    systems (the subject's actual field), not a generic dark/gold template.
    ========================================================================== */
 :root {
-    --ink:        #0b0f14;   /* cockpit-at-night base */
-    --panel:      #121a24;   /* card surface */
-    --panel-2:    #17212c;   /* card surface, hover */
+    --ink:        #05080d;   /* cockpit-at-night base */
+    --panel:      rgba(8, 14, 24, 0.58);   /* frosted card surface */
+    --panel-2:    rgba(12, 22, 36, 0.74);  /* card surface, hover */
     --border:     rgba(140, 180, 210, 0.14);
     --border-hi:  rgba(76, 201, 240, 0.4);
 
@@ -34,9 +34,9 @@
    ========================================================================== */
 .export-dropdown {
     position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 9999;
+    top: calc(var(--nav-h) + 12px);
+    right: var(--pad);
+    z-index: 80;
     font-family: var(--font-mono);
 }
 
@@ -74,7 +74,7 @@
     position: absolute;
     right: 0;
     top: 52px;
-    background-color: var(--panel);
+    background-color: var(--panel-solid);
     min-width: 160px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
     border-radius: 10px;
@@ -143,9 +143,9 @@
    CV CONTENT SHELL
    ========================================================================== */
 #cv-content {
-    max-width: 1100px;
+    max-width: 1180px;
     margin: auto;
-    padding: 48px 40px 80px;
+    padding: clamp(32px, 7vh, 72px) var(--pad) 90px;
     background: transparent;
     color: var(--text);
     font-family: var(--font-body);
@@ -169,9 +169,11 @@
     justify-content: flex-start;
     gap: 32px;
     padding: 28px 34px;
-    background: linear-gradient(135deg, rgba(76,201,240,0.05), rgba(255,255,255,0.02));
+    background: linear-gradient(135deg, rgba(76,201,240,0.07), rgba(8,14,24,0.55));
     border: 1px solid var(--border);
     border-radius: 16px;
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
     position: relative;
     overflow: hidden;
 }
@@ -237,12 +239,13 @@
 .header-text { text-align: left; position: relative; z-index: 1; }
 
 .header-text h1 {
-    font-family: var(--font-display);
-    font-size: 32px;
-    font-weight: 700;
+    font-family: 'Krvx', var(--font-display);
+    font-size: clamp(1.7rem, 3.6vw, 2.8rem);
+    font-weight: normal;
+    text-transform: uppercase;
     color: var(--text);
     margin: 0;
-    letter-spacing: 0.2px;
+    letter-spacing: 0.02em;
 }
 
 .role {
@@ -342,6 +345,8 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
     padding: 20px 22px;
     transition: all 0.25s ease;
 }
@@ -492,6 +497,8 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-left: 3px solid var(--cyan);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
     padding: 20px 22px;
     border-radius: 10px;
     transition: border-color 0.2s ease, background 0.2s ease;
