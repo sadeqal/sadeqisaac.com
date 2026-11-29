@@ -1,44 +1,209 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Pixhawk Telemetry - sadeqisaac.com</title>
-    <link rel="stylesheet" href="../styles/common.css">
-    <link rel="stylesheet" href="../styles/mavlink.css">
-    <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
-    <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/js/all.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MAVLink Live — Sadeq Isaac</title>
+    <link rel="icon" type="image/png" href="../icons/pageIcon.png">
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+    <link rel="stylesheet" href="../styles/sim.css">
+    <link rel="stylesheet" href="../styles/mavlinkLive.css">
 </head>
 <body>
-    <div id="map"></div>
-    <div class="background">
-        <div id="mavlink-content">
-            <h1>MavLink Online Telemetry</h1>
-            <div class="controls">
-                <select id="portSelect"></select>
-                <select id="baudSelect">
-                    <option value="57600">57600 (Default)</option>
-                    <option value="115200">115200</option>
-                    <option value="921600">921600</option>
-                </select>
-                <button onclick="connectSerial()">Connect</button>
-                <button onclick="disconnectSerial()">Disconnect</button>
+
+    <!-- Connect screen -->
+    <div class="upload-overlay" id="connectLayer">
+        <div class="upload-box">
+            <div class="connect-mark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l2-6 4 12 2-6h7"/></svg>
             </div>
-            <div id="status">Disconnected</div>
-            <div id="data-rate">Data Rate: 0 B/s</div>
-            <div class="controls">
-                <button class="command-btn" onclick="sendTakeoff()">Takeoff</button>
-                <button class="command-btn" onclick="sendLand()">Land</button>
-            </div>
-        </div>
-        <button id="analyze-btn" title="Analyze Telemetry"><i class="fas fa-chart-line"></i></button>
-        <div id="inspector-overlay">
-            <h2>MAVLink Inspector</h2>
-            <button id="close-inspector">Close</button>
-            <div id="inspector-content"></div>
+            <h2>Connect Autopilot</h2>
+            <p>Plug in a Pixhawk / ArduPilot / PX4 over USB or a telemetry radio. Attitude, position, power and servo outputs are decoded live in your browser. Nothing leaves this page.</p>
+
+            <label class="field-lbl" for="baudSelectStart">Baud rate</label>
+            <select id="baudSelectStart" class="mav-select">
+                <option value="115200" selected>115200 (USB default)</option>
+                <option value="57600">57600 (SiK radio)</option>
+                <option value="921600">921600</option>
+                <option value="230400">230400</option>
+                <option value="460800">460800</option>
+            </select>
+
+            <button class="file-btn mav-btn-main" id="connectBtnStart" type="button">Connect via USB / Serial</button>
+            <button class="ghost-btn" id="demoBtnStart" type="button">No hardware? Run demo flight</button>
+
+            <p class="warn-note" id="serialWarn" hidden>Web Serial is not available in this browser. Use Chrome or Edge on desktop (HTTPS or localhost).</p>
+            <p class="error-note" id="connectError" hidden></p>
+            <a class="back-link" href="../index.html">&larr; Back to sadeqisaac.com</a>
         </div>
     </div>
-    <script src="../scripts/mavlink.js"></script>
+
+    <div class="flight-sim-container">
+
+        <div id="simMap" class="sim-map"></div>
+        <div class="map-vignette"></div>
+
+        <!-- Top bar -->
+        <div class="top-status-bar">
+            <div class="brand-block">
+                <div class="brand-mark">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l2-6 4 12 2-6h7"/></svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">MAVLINK LIVE</span>
+                    <span class="brand-sub"><span class="live-dot off" id="signalDot"></span><span id="signalText">OFFLINE</span></span>
+                </div>
+            </div>
+            <div class="chip-group">
+                <span class="chip" id="chipVehicle">NO VEHICLE</span>
+                <span class="chip chip-mode" id="chipMode">—</span>
+                <span class="chip chip-arm" id="chipArm">DISARMED</span>
+            </div>
+        </div>
+
+        <!-- Map tools -->
+        <button class="recenter-btn" id="btnRecenter" type="button" title="Center on aircraft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V5a2 2 0 0 1 2-2h4M15 3h4a2 2 0 0 1 2 2v4M21 15v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4"/></svg>
+        </button>
+        <button class="recenter-btn tool-2 active" id="btnFollow" type="button" title="Follow aircraft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </button>
+        <button class="recenter-btn tool-3" id="btnInspect" type="button" title="Plot Studio">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        </button>
+
+        <!-- Left column -->
+        <div class="side-column left-column">
+
+            <div class="side-panel" id="attPanel">
+                <div class="panel-title">ATTITUDE · 3D</div>
+                <div class="att3d" id="att3d">
+                    <div class="att3d-fallback" id="att3dFallback">3D view unavailable</div>
+                </div>
+                <div class="att-readout">
+                    <div><span>ROLL</span><b id="rdRoll">0.0°</b></div>
+                    <div><span>PITCH</span><b id="rdPitch">0.0°</b></div>
+                    <div><span>YAW</span><b id="rdYaw">0.0°</b></div>
+                </div>
+            </div>
+
+            <div class="side-panel" id="servoPanel">
+                <div class="panel-title">SERVO OUTPUTS</div>
+                <div class="servo-grid servo-grid-8" id="servoGrid"></div>
+            </div>
+
+            <div class="side-panel" id="rcPanel">
+                <div class="panel-title">RC INPUT <span class="panel-aside" id="rcRssi"></span></div>
+                <div class="rc-list" id="rcList"></div>
+            </div>
+
+            <div class="side-panel" id="batteryPanel">
+                <div class="panel-title">POWER</div>
+                <div class="battery-grid" id="batteryGrid">
+                    <div class="empty-note">Waiting for battery data…</div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right column -->
+        <div class="side-column right-column">
+
+            <div class="side-panel" id="statsPanel" style="order: 1;">
+                <div class="panel-title">TELEMETRY</div>
+                <div class="stats-list">
+                    <div class="stat-row"><span class="stat-row-lbl">LINK</span><span class="stat-row-val" id="stLink">—</span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">FLIGHT TIME</span><span class="stat-row-val" id="stClock">00:00</span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">GPS</span><span class="stat-row-val" id="stGps">—</span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">ALT (REL)</span><span class="stat-row-val" id="stAlt">0.0 <small>m</small></span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">ALT (MSL)</span><span class="stat-row-val" id="stAltMsl">0.0 <small>m</small></span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">GROUND SPD</span><span class="stat-row-val" id="stGs">0.0 <small>m/s</small></span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">AIRSPEED</span><span class="stat-row-val" id="stAs">0.0 <small>m/s</small></span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">CLIMB</span><span class="stat-row-val" id="stVs">0.0 <small>m/s</small></span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">THROTTLE</span><span class="stat-row-val" id="stThr">0 <small>%</small></span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">HOME DIST</span><span class="stat-row-val" id="stHome">—</span></div>
+                    <div class="stat-row"><span class="stat-row-lbl">POSITION</span><span class="stat-row-val small-val" id="stPos">—</span></div>
+                </div>
+            </div>
+
+            <div class="pfd-overlay-container" style="order: 2;">
+                <div class="hud-corner top-left"></div>
+                <div class="hud-corner top-right"></div>
+                <div class="hud-corner bottom-left"></div>
+                <div class="hud-corner bottom-right"></div>
+                <div class="hud-header">ATTITUDE</div>
+                <div class="pfd-canvas-wrapper">
+                    <canvas id="pfdCanvas" width="240" height="240"></canvas>
+                </div>
+                <div class="pfd-stats-mini">
+                    <div class="stat-group alt-group">
+                        <span class="stat-lbl">ALTITUDE</span>
+                        <div class="stat-value-container"><span id="pfd-alt" class="stat-val">0.0</span><span class="stat-unit">m</span></div>
+                    </div>
+                    <div class="hud-divider"></div>
+                    <div class="stat-group hdg-group">
+                        <span class="stat-lbl">HEADING</span>
+                        <div class="stat-value-container"><span id="pfd-hdg" class="stat-val">000</span><span class="stat-unit">°</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="side-panel" id="msgPanel" style="order: 3;">
+                <div class="panel-title">VEHICLE MESSAGES</div>
+                <div class="status-log" id="statusLog"><div class="empty-note">No messages yet.</div></div>
+            </div>
+
+        </div>
+
+        <!-- Bottom toolbar -->
+        <div class="playback-timeline-toolbar mav-toolbar" id="toolbar">
+            <button class="tb-btn tb-main" id="btnConnect" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6M8 8h8v4a4 4 0 0 1-8 0zM12 16v6"/></svg>
+                <span id="btnConnectLbl">Connect</span>
+            </button>
+            <select id="baudSelect" class="mav-select compact" title="Baud rate">
+                <option value="115200" selected>115200</option>
+                <option value="57600">57600</option>
+                <option value="921600">921600</option>
+                <option value="230400">230400</option>
+                <option value="460800">460800</option>
+            </select>
+            <button class="tb-btn" id="btnDemo" type="button" title="Run a simulated flight">Demo</button>
+            <button class="tb-btn tb-plots" id="btnStudio" type="button" title="Open the Plot Studio">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-5 3 3 5-7"/></svg>Plots
+            </button>
+            <button class="tb-btn tb-params" id="btnParams" type="button" title="Read and write autopilot parameters">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Params
+            </button>
+
+            <span class="tb-sep"></span>
+
+            <div class="tb-metric"><span>RATE</span><b id="tbRate">0 B/s</b></div>
+            <div class="tb-metric"><span>MSG/S</span><b id="tbMsgs">0</b></div>
+            <div class="tb-metric"><span>CRC ERR</span><b id="tbBad">0</b></div>
+
+            <span class="tb-sep"></span>
+
+            <button class="tb-btn rec" id="btnRec" type="button" title="Record raw telemetry">
+                <span class="rec-dot"></span><span id="btnRecLbl">REC</span>
+            </button>
+            <button class="tb-btn" id="btnTlog" type="button" disabled title="Download recording as .tlog (Mission Planner / QGC compatible)">.tlog</button>
+            <button class="tb-btn" id="btnCsv" type="button" disabled title="Download recording as CSV">CSV</button>
+        </div>
+
+        <!-- Plot Studio (built by mavlinkStudio.js) -->
+        <div class="studio" id="studio" aria-hidden="true"></div>
+        <div class="studio params" id="params" aria-hidden="true"></div>
+
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="../scripts/mavlinkDefs.js"></script>
+    <script src="../scripts/mavlinkCore.js"></script>
+    <script src="../scripts/mavlinkStudio.js"></script>
+    <script src="../scripts/mavlinkParams.js"></script>
+    <script src="../scripts/mavlinkApp.js"></script>
 </body>
 </html>

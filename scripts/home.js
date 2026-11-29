@@ -25,7 +25,7 @@
     // ----------------------------------------------------------------------
     // Aircraft pose. x/y are fractions of the half-viewport (1 = screen edge).
     const S = {
-        b2: { x: 0, y: -1.5, rx: -0.4, ry: Math.PI / 2, rz: 0, s: 0.7 },
+        b2: { x: 0, y: -1.5, rx: -0.4, ry: 0, rz: 0, s: 0.7 },
         vt: { x: 0.5, y: -1.7, rx: 0.5, ry: 0.4, rz: 0, s: 0.6 }
     };
     const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -34,11 +34,10 @@
 
     // B-2 flight path: hero -> banks away -> exits during the manifesto
     const flight = { target: 0, p: 0, intro: 0 };
-    const HALF = Math.PI / 2;
     const KEYS = [
-        { t: 0,   x: 0,    y: 0.14, rz: 0,    ry: HALF,       s: 0.95 },
-        { t: 0.4, x: 0.5,  y: 0.3,  rz: -0.5, ry: HALF + 0.7, s: 0.62 },
-        { t: 1,   x: 0.85, y: 1.7,  rz: -0.9, ry: HALF + 1.1, s: 0.4 }
+        { t: 0,   x: 0,    y: 0.2,  rz: 0,    ry: 0,   s: 0.95 },
+        { t: 0.4, x: 0.5,  y: 0.3,  rz: -0.5, ry: 0.7, s: 0.62 },
+        { t: 1,   x: 0.85, y: 1.7,  rz: -0.9, ry: 1.1, s: 0.4 }
     ];
     function updateB2() {
         flight.p += (flight.target - flight.p) * 0.08;
@@ -249,7 +248,7 @@
             return new Promise((resolve) => {
                 loader.load(url, (g) => {
                     const m = g.scene;
-                    m.rotation.set(baseRot[0], baseRot[1], baseRot[2]);
+                    m.rotation.set(baseRot[0], baseRot[1], baseRot[2], baseRot[3] || 'XYZ');
                     const meshes = [];
                     m.traverse((c) => { if (c.isMesh) meshes.push(c); });
                     if (fix) meshes.forEach(fix);
@@ -284,7 +283,7 @@
             c.add(edges);
         };
 
-        const b2P = load('3dmodels/b2.gltf', [0, 0, Math.PI / 2], steel).then((r) => { rigs.b2 = r; });
+        const b2P = load('3dmodels/sr72/scene.gltf', HERO_BASE, steel).then((r) => { rigs.b2 = r; });
         GL.ready = b2P;
         b2P.then(() => load('3dmodels/vtol/VTOL5M.glb', VTOL_BASE, shade)).then((r) => { rigs.vt = r; });
 
@@ -322,7 +321,7 @@
         GL.render = (t) => {
             const v = view();
             const portrait = camera.aspect < 1;
-            const b2Size = portrait ? v.w * 0.95 : Math.min(v.w * 0.6, v.h * 1.15);
+            const b2Size = portrait ? v.w * 1.05 : Math.min(v.w * 0.4, v.h * 0.62);
             const vtSize = portrait ? v.w * 0.8 : Math.min(v.w * 0.4, v.h * 0.85);
             place(rigs.b2, S.b2, b2Size, t, 0);
             place(rigs.vt, S.vt, vtSize, t, 2);
@@ -330,7 +329,8 @@
         };
     }
 
-    // Base orientation for the VTOL model (tuned visually)
+    // Base orientation for the models (tuned visually)
+    const HERO_BASE = [Math.PI / 2, 0, Math.PI, 'ZYX']; // nose up, seen from above
     const VTOL_BASE = [-Math.PI / 2, 0, 0];
 
     initGL();
@@ -447,7 +447,7 @@
         const W = HW, H = HH;
         const wide = W >= 900;
         const cx = W / 2, cy = H / 2;
-        const span = Math.min(0.6 * W, 1.15 * H);
+        const span = Math.min(0.5 * W, 0.8 * H);
         const roll = mouse.x * 0.5;
         const pitch = mouse.y * 0.35;
         hctx.globalAlpha = fade;
@@ -746,8 +746,16 @@
         const pl = $('#preloader');
         if (reduced) { pl.remove(); return Promise.resolve(); }
 
+        // Already shown this session (e.g. coming back from a subpage): skip straight to the hero
+        let seen = false;
+        try { seen = sessionStorage.getItem('si-intro') === '1'; } catch (e) { /* storage blocked */ }
+        if (seen) {
+            pl.remove();
+            return Promise.race([GL.ready, new Promise((r) => setTimeout(r, 3000))]);
+        }
+        try { sessionStorage.setItem('si-intro', '1'); } catch (e) { /* storage blocked */ }
         const logEl = $('#pl-log'), pctEl = $('#pl-pct'), barEl = $('#pl-bar');
-        const msgs = ['Init avionics bus', 'Loading airframe // B-2 Spirit', 'Calibrating IMU', 'Linking ground station', 'Arming flight controller'];
+        const msgs = ['Init avionics bus', 'Loading airframe // SR-72 Darkstar', 'Calibrating IMU', 'Linking ground station', 'Arming flight controller'];
         const start = performance.now();
         let ready = false, shown = 0, p = 0, finished = false;
         GL.ready.then(() => { ready = true; });

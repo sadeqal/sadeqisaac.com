@@ -86,6 +86,52 @@
         return { draw, resize };
     };
 
+    // ----------------------------------------------------------------------
+    // Tools menu (used by the homepage and every content page)
+    // ----------------------------------------------------------------------
+    const BASE = new URL('../', document.currentScript.src).href;
+    const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const TOOLS = [
+        { href: 'html/sim.html', name: 'Mission Replay', desc: 'Replay an ArduPilot .bin flight: path, power and control surfaces.',
+          icon: svg('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>') },
+        { href: 'html/sync.html', name: 'Overlay Studio', desc: 'Baro altitude and GPS drift analysis, manual sync, browser export.',
+          icon: svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>') },
+        { href: 'html/seeker.html', name: 'Interceptor Bay', desc: 'C-UAS control: fleet, tactical map and radar feed.',
+          icon: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>') },
+        { href: 'html/plot.html', name: 'VTOL Log Analyzer', desc: 'ArduPilot VTOL telemetry plots straight from a .bin log.',
+          icon: svg('<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>') },
+        { href: 'html/mavlink.html', name: 'MAVLink Inspector', desc: 'Live Pixhawk telemetry and message viewer in the browser.',
+          icon: svg('<path d="M2 12h5l2-6 4 12 2-6h7"/>') },
+        { href: 'html/mailProfs.html', name: 'Professor Mailer', desc: 'Compose and send emails to professors in bulk.',
+          icon: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>') }
+    ];
+    const TOOLS_ICON = svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/>');
+
+    function initTools(btn) {
+        const panel = document.createElement('div');
+        panel.className = 'tools-panel';
+        panel.id = 'tools-panel';
+        panel.innerHTML = `
+            <div class="tools-head"><span>[ Tools ]</span><span>${TOOLS.length} utilities</span></div>
+            <div class="tools-grid">${TOOLS.map((t) => `
+                <a class="tool" href="${BASE}${t.href}" data-cursor="OPEN">${t.icon}<div><b>${t.name}</b><span>${t.desc}</span></div></a>`).join('')}
+            </div>`;
+        document.body.appendChild(panel);
+        btn.setAttribute('aria-controls', 'tools-panel');
+        btn.setAttribute('aria-expanded', 'false');
+
+        const set = (open) => {
+            panel.classList.toggle('open', open);
+            btn.setAttribute('aria-expanded', String(open));
+        };
+        btn.addEventListener('click', (e) => { e.stopPropagation(); set(!panel.classList.contains('open')); });
+        document.addEventListener('click', (e) => { if (!panel.contains(e.target)) set(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+    }
+
+    const homeToolsBtn = document.getElementById('tools-btn');
+    if (homeToolsBtn) initTools(homeToolsBtn);
+
     // Everything below only runs on content pages, not the homepage.
     if (document.body.dataset.shell === 'off') return;
 
@@ -121,10 +167,12 @@
                 ${nav('html/works.html', 'Works', 'works.html')}
                 ${nav('html/pubs.html', 'Publications', 'pubs.html')}
                 ${nav('html/cv.html', 'CV', 'cv.html')}
+                <button class="tools-btn" id="tools-btn" type="button" data-cursor="TOOLS">${TOOLS_ICON}<span class="lbl">Tools</span></button>
                 <a href="${base}index.html#contact" class="nav-cta" data-cursor="GO">Contact</a>
             </nav>
         </header>`;
     document.body.prepend(fx);
+    initTools(document.getElementById('tools-btn'));
 
     const foot = document.createElement('footer');
     foot.className = 'shell-footer';

@@ -8,10 +8,12 @@
     <meta name="theme-color" content="#000000">
     <link rel="icon" type="image/png" href="icons/pageIcon.png">
     <link rel="stylesheet" href="styles/index.css">
+    <link rel="stylesheet" href="styles/tools.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     <noscript><style>#preloader{display:none}</style></noscript>
+    <script>try { if (sessionStorage.getItem('si-intro') === '1') document.write('<style>#preloader{display:none}</style>'); } catch (e) {}</script>
 </head>
 <body data-shell="off">
 
@@ -43,6 +45,7 @@
             <a href="#stages" data-cursor="GO" class="hide-xs">Education</a>
             <a href="html/pubs.html" data-cursor="OPEN">Publications</a>
             <a href="html/cv.html" data-cursor="OPEN">CV</a>
+            <button class="tools-btn" id="tools-btn" type="button" data-cursor="TOOLS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/></svg><span class="lbl">Tools</span></button>
             <a href="#contact" class="nav-cta" data-cursor="GO">Contact</a>
         </nav>
     </header>
@@ -284,6 +287,7 @@
     <footer>
         <span class="counters"><span id="visited-count"><b id="total-visits">0</b> visits</span></span>
         <span>© 2026 <strong>Sadeq Isaac</strong>. All rights reserved.</span>
+        <span>SR-72 model: <a href="https://sketchfab.com/3d-models/topgun-sr-72-darkstar-simplified-4c20c8e1b8d24aa492075dcf3a2a4861" target="_blank" rel="noopener">acer488yt</a></span>
     </footer>
 
     <!-- Motion stack -->

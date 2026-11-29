@@ -3,6 +3,8 @@
    Same sky, nav, cursor and type as the homepage.
    ========================================================================== */
 
+@import url('tools.css');
+
 @font-face {
     font-family: 'Krvx';
     src: url('../fonts/Karvx.woff2') format('woff2');

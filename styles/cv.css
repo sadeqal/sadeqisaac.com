@@ -325,9 +325,10 @@
 }
 
 .cv-section > p {
-    color: var(--text-dim);
+    color: var(--text);
     font-size: 15px;
     max-width: 78ch;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, 0.35);
 }
 
 .cv-section > p strong { color: var(--text); font-weight: 600; }
