@@ -69,6 +69,7 @@
         const now = performance.now();
         link.count++;
         if (rec.on) tlogAdd(msg.raw);
+        Logger.add(msg.raw);
 
         const f = msg.fields;
         if (msg.name === 'HEARTBEAT') {
@@ -81,6 +82,8 @@
         if (T.sys == null || msg.sys !== T.sys) return;
         if (msg.name === 'PARAM_VALUE') { Params.ingest(f); return; }
         Studio.ingest(msg, T.sys);
+        if (msg.name.startsWith('ESC_TELEMETRY_')) Esc.ingest(msg);
+        else if (msg.name === 'VIBRATION' || msg.name === 'EKF_STATUS_REPORT') Health.ingest(msg);
         const h = HANDLERS[msg.name];
         if (h) h(f, now);
     }
@@ -96,7 +99,16 @@
         if (!armed && T.armed) { T.armedSince = null; }
         T.armed = armed;
         T.mode = Mav.modeName(f.type, f.autopilot, f.custom_mode);
-        if (firstTime) requestStreams();
+        const copter = COPTER_TYPES.has(f.type), col = document.querySelector('.left-column');
+        if (col.classList.contains('copter') !== copter) {
+            col.classList.toggle('copter', copter);
+            $('servoPanel').classList.toggle('collapsed', copter);
+        }
+        if (firstTime) {
+            requestStreams();
+            // Background parameter download while still on the ground: it is saved with the flight log
+            setTimeout(() => { if (!T.armed) Params.autoLoad(); }, 4000);
+        }
     }
 
     const HANDLERS = {
@@ -159,20 +171,20 @@
     // Outgoing: GCS heartbeat + data-rate requests (no vehicle commands)
     // ----------------------------------------------------------------------
     function send(name, values) {
-        if (!session || session.kind !== 'serial') return;
+        if (!session || session.kind === 'demo') return;
         try { session.writer.write(Mav.pack(name, values)).catch(() => {}); } catch (e) { /* port closing */ }
     }
     function sendGcsHeartbeat() {
         send('HEARTBEAT', { type: 6, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 });
     }
     function requestStreams() {
-        if (!session || session.kind !== 'serial' || T.sys == null) return;
+        if (!session || session.kind === 'demo' || T.sys == null) return;
         T.requested++;
         const tgt = { target_system: T.sys, target_component: T.comp || 1 };
         [[10, 20], [6, 5], [2, 3], [3, 5], [11, 5], [12, 2], [1, 2]].forEach(([id, rate]) =>
             send('REQUEST_DATA_STREAM', { ...tgt, req_stream_id: id, req_message_rate: rate, start_stop: 1 }));
         // MAV_CMD_SET_MESSAGE_INTERVAL: only changes telemetry rates
-        [[30, 50000], [33, 200000], [74, 200000], [1, 500000], [24, 500000], [36, 200000], [65, 200000], [147, 1000000], [242, 5000000]].forEach(([mid, us]) =>
+        [[30, 50000], [33, 200000], [74, 200000], [1, 500000], [24, 500000], [36, 200000], [65, 200000], [147, 1000000], [242, 5000000], [11030, 200000], [11031, 200000], [11032, 200000], [11033, 200000], [241, 500000], [193, 500000]].forEach(([mid, us]) =>
             send('COMMAND_LONG', { ...tgt, command: 511, confirmation: 0, param1: mid, param2: us, param3: 0, param4: 0, param5: 0, param6: 0, param7: 0 }));
     }
 
@@ -186,6 +198,9 @@
         updateTrailSource();
         Studio.reset();
         Params.reset();
+        Esc.reset();
+        Health.reset();
+        if (session && session.kind !== 'demo') Logger.begin(session.kind); else Logger.end();
         parser = new Mav.Parser(onMessage);
         buildBatteryKey = '';
         logDirty = true;
@@ -220,6 +235,7 @@
             try { s.reader.releaseLock(); } catch (e) { /* already released */ }
             try { s.writer.releaseLock(); } catch (e) { /* already released */ }
             try { await s.port.close(); } catch (e) { /* already closed */ }
+            Logger.end();
             if (session === s) { session = null; syncButtons(); }
         }
     }
@@ -229,6 +245,7 @@
         if (!s) return;
         if (s.kind === 'demo') { clearInterval(s.timer); session = null; syncButtons(); return; }
         s.closing = true;
+        if (s.kind === 'udp') { s.ws.close(); return; }
         try { await s.reader.cancel(); } catch (e) { /* ignore */ }
     }
 
@@ -239,14 +256,57 @@
         $('connectLayer').classList.remove('fade-out');
     }
 
-    async function onConnectClick(baudSelectId) {
+    async function onConnectClick(from) {
         if (session) { await disconnect(); return; }
         try {
-            await connectSerial(parseInt($(baudSelectId).value, 10) || 115200);
+            if ($('linkSelect').value === 'udp') {
+                const port = parseInt($(from === 'start' ? 'udpPortStart' : 'udpPort').value, 10);
+                if (!(port >= 1 && port <= 65535)) throw new Error('Enter a UDP port between 1 and 65535.');
+                await connectUdp(port, $('udpRemote').value.trim());
+            } else {
+                await connectSerial(parseInt($(from === 'start' ? 'baudSelectStart' : 'baudSelect').value, 10) || 115200);
+            }
         } catch (e) {
             if (e && e.name === 'NotFoundError') return; // user dismissed the port picker
             showError(e.message || String(e));
         }
+    }
+
+    // Browsers have no UDP sockets: scripts/udp2ws.py relays a UDP port over a local WebSocket
+    const BRIDGE_PORT = 5799;
+    function connectUdp(port, remote) {
+        return new Promise((resolve, reject) => {
+            const ws = new WebSocket(`ws://127.0.0.1:${BRIDGE_PORT}`);
+            ws.binaryType = 'arraybuffer';
+            let settled = false;
+            const s = { kind: 'udp', ws, hb: null, closing: false, writer: { write: (b) => { if (ws.readyState === 1) ws.send(b); return Promise.resolve(); } } };
+            const fail = (m) => { if (settled) return; settled = true; try { ws.close(); } catch (e) { /* closed */ } reject(new Error(m)); };
+            ws.onopen = () => ws.send(JSON.stringify({ udp: port, remote }));
+            ws.onerror = () => fail('Cannot reach the UDP bridge. Open a terminal and run: python udp2ws.py  (leave it open, then press Connect). If it is running and still fails, read its console: it prints the rejected page origin.');
+            ws.onmessage = (ev) => {
+                if (typeof ev.data === 'string') {
+                    const r = JSON.parse(ev.data);
+                    if (r.error) { fail(`UDP port ${port}: ${r.error}`); return; }
+                    if (settled) return;
+                    settled = true;
+                    session = s;
+                    freshSession();
+                    s.hb = setInterval(sendGcsHeartbeat, 1000);
+                    sendGcsHeartbeat();
+                    resolve();
+                    return;
+                }
+                const u = new Uint8Array(ev.data);
+                link.bytes += u.length;
+                parser.push(u);
+            };
+            ws.onclose = () => {
+                if (!settled) { fail('The UDP bridge closed the connection.'); return; }
+                clearInterval(s.hb);
+                Logger.end();
+                if (session === s) { session = null; syncButtons(); if (!s.closing) showError('UDP bridge disconnected.'); }
+            };
+        });
     }
 
     // ----------------------------------------------------------------------
@@ -316,6 +376,17 @@
                     chan5_raw: 1800, chan6_raw: 1100, chan7_raw: 1500, chan8_raw: 2000, rssi: 214
                 });
             }
+            if (tick % 4 === 0) {
+                const thr = 0.55 + 0.08 * Math.sin(t * 0.4);
+                const mot = [0, 1, 2, 3].map((k) => {
+                    const share = 1 + 0.06 * Math.sin(t * 0.8 + k * 1.7) + (k % 2 ? roll : -roll) * 0.004;
+                    return { rpm: Math.round(2200 + 7600 * thr * share), cur: Math.round(share * thr * 800 + 40), temp: Math.round(42 + t * 0.05 + 8 * thr + k * 1.5) };
+                });
+                frame('ESC_TELEMETRY_1_TO_4', {
+                    voltage: mot.map(() => Math.round((25.2 - t * 0.0015) * 100)), current: mot.map((m) => m.cur),
+                    totalcurrent: mot.map((m) => Math.round(used / 4)), rpm: mot.map((m) => m.rpm), count: [0, 0, 0, 0], temperature: mot.map((m) => m.temp)
+                });
+            }
             if (tick % 10 === 0) {
                 const rem = Math.max(0, 100 - t * 0.04);
                 frame('SYS_STATUS', { load: 410 + Math.round(30 * Math.sin(t)), voltage_battery: Math.round((25.2 - t * 0.0015) * 1000), current_battery: Math.round((17 + 2 * Math.sin(t)) * 100), battery_remaining: Math.round(rem) });
@@ -368,8 +439,8 @@
     // ----------------------------------------------------------------------
     function syncButtons() {
         const live = !!session;
-        $('btnConnect').classList.toggle('live', live && session.kind === 'serial');
-        $('btnConnectLbl').textContent = live && session.kind === 'serial' ? 'Disconnect' : 'Connect';
+        $('btnConnect').classList.toggle('live', live && session.kind !== 'demo');
+        $('btnConnectLbl').textContent = live && session.kind !== 'demo' ? 'Disconnect' : 'Connect';
         $('btnDemo').textContent = live && session.kind === 'demo' ? 'Stop demo' : 'Demo';
         $('btnConnect').disabled = !!session && session.kind === 'demo';
         $('btnRec').classList.toggle('recording', rec.on);
@@ -453,9 +524,13 @@
     // ----------------------------------------------------------------------
     // 3D attitude view (three.js): the aircraft banks/pitches, the world turns with yaw
     // ----------------------------------------------------------------------
-    const three = { ready: false };
+    const three = { ready: false, want: 'vtol' };
     // VTOL5M.glb is Z-up with its long axis on +Y: tip Z-up onto Y-up and the long axis onto forward (-Z)
     const MODEL_BASE = [-Math.PI / 2, 0, 0, 'XYZ'];
+    // drizzle.glb orientation is fixed after inspection of its axes
+    // The interceptor hovers nose-up: at zero attitude its long axis points at the sky
+    const DRIZZLE_BASE = [Math.PI / 2, -Math.PI / 2, 0, 'XYZ'];
+    const COPTER_TYPES = new Set([2, 3, 4, 13, 14, 15, 29, 35]);
 
     function labelSprite(txt, color) {
         const c = document.createElement('canvas');
@@ -487,10 +562,10 @@
 
     function init3D() {
         const wrap = $('att3d');
-        if (!window.THREE) { $('att3dFallback').style.display = 'grid'; return; }
+        if (!window.THREE) { $('att3dFallback').textContent = '3D view unavailable (three.js did not load)'; $('att3dFallback').style.display = 'grid'; return; }
         let renderer;
         try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
-        catch (e) { $('att3dFallback').style.display = 'grid'; return; }
+        catch (e) { $('att3dFallback').textContent = '3D view unavailable (WebGL is disabled or out of contexts)'; $('att3dFallback').style.display = 'grid'; return; }
 
         renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
         wrap.appendChild(renderer.domElement);
@@ -537,13 +612,29 @@
         pivot.add(nose);
 
         if (THREE.GLTFLoader) {
-            new THREE.GLTFLoader().load('../3dmodels/vtol/VTOL5M.glb', (g) => {
-                const m = g.scene;
-                m.rotation.set(MODEL_BASE[0], MODEL_BASE[1], MODEL_BASE[2], MODEL_BASE[3]);
+            const loader = new THREE.GLTFLoader();
+            // From file:// the browser blocks fetching the .glb, so decode the embedded copy instead
+            const loadModel = (key, url, ok, _progress, fail) => {
+                const b64 = window.MODEL_B64 && window.MODEL_B64[key];
+                if (!b64) { loader.load(url, ok, undefined, fail); return; }
+                const bin = atob(b64), buf = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+                loader.parse(buf.buffer, '', ok, fail);
+            };
+            const models = {};
+            let current = fb;
+            const failed = new Set();
+            const swap = (key) => {
+                const next = models[key] || (failed.has(key) ? models.vtol : null);
+                if (!next || current === next) return;
+                pivot.remove(current); pivot.add(next); current = next;
+            };
+            const prepare = (m, base, solid, edge, edgeAngle) => {
+                m.rotation.set(base[0], base[1], base[2], base[3]);
                 m.traverse((c) => {
                     if (!c.isMesh) return;
-                    c.material = new THREE.MeshBasicMaterial({ color: 0x0c3552, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
-                    c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry, 24), new THREE.LineBasicMaterial({ color: 0x8fe6ff })));
+                    c.material = solid;
+                    c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry, edgeAngle), edge));
                 });
                 m.updateMatrixWorld(true);
                 const box = new THREE.Box3().setFromObject(m);
@@ -552,9 +643,21 @@
                 const k = 3.0 / Math.max(size.x, size.y, size.z);
                 m.scale.setScalar(k);
                 m.position.copy(ctr).multiplyScalar(-k);
-                pivot.remove(fb);
-                pivot.add(m);
-            }, undefined, () => { /* keep the primitive aircraft */ });
+                return m;
+            };
+            loadModel('vtol', '../3dmodels/vtol/VTOL5M.glb', (g) => {
+                models.vtol = prepare(g.scene, MODEL_BASE,
+                    new THREE.MeshBasicMaterial({ color: 0x0c3552, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+                    new THREE.LineBasicMaterial({ color: 0x8fe6ff }), 24);
+                swap(three.want);
+            }, undefined, (e) => { console.warn('VTOL model failed to load', e); failed.add('vtol'); });
+            loadModel('drizzle', '../3dmodels/drizzle/drizzle.glb', (g) => {
+                models.drizzle = prepare(g.scene, DRIZZLE_BASE,
+                    new THREE.MeshStandardMaterial({ color: 0x5b7690, metalness: 0.25, roughness: 0.45, emissive: 0x0b1a2a, flatShading: true, side: THREE.DoubleSide }),
+                    new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.55 }), 35);
+                swap(three.want);
+            }, undefined, (e) => { console.warn('Drizzle model failed to load', e); failed.add('drizzle'); swap(three.want); });
+            three.swap = swap;
         }
 
         const resize = () => {
@@ -569,6 +672,8 @@
 
         three.ready = true;
         three.render = () => {
+            const want = COPTER_TYPES.has(T.type) ? 'drizzle' : 'vtol';
+            if (want !== three.want) { three.want = want; if (three.swap) three.swap(want); }
             pivot.rotation.set(disp.pitch / R2D, 0, -disp.roll / R2D);
             world.rotation.y = disp.yaw / R2D;
             renderer.render(scene, camera);
@@ -581,69 +686,174 @@
     function drawPFD(roll, pitch) {
         const canvas = $('pfdCanvas');
         if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        const w = canvas.width, h = canvas.height, s = w / 180;
-        ctx.clearRect(0, 0, w, h);
-        ctx.save();
-        const radius = Math.min(w, h) * 0.48;
-        ctx.beginPath(); ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2); ctx.clip();
-
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        ctx.rotate(-roll * Math.PI / 180);
-        const ppd = 4 * s, off = pitch * ppd;
-        ctx.fillStyle = '#1e40af'; ctx.fillRect(-w * 2, -h * 4 + off, w * 4, h * 4);
-        ctx.fillStyle = '#451a03'; ctx.fillRect(-w * 2, off, w * 4, h * 4);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s;
-        ctx.beginPath(); ctx.moveTo(-w, off); ctx.lineTo(w, off); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.font = `bold ${Math.max(8, 11 * s)}px Arial, sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        for (let i = -30; i <= 30; i += 5) {
-            if (i === 0) continue;
-            const y = off - i * ppd;
-            if (y < -h / 2 || y > h / 2) continue;
-            const bw = (i % 10 === 0 ? 50 : 25) * s;
-            ctx.lineWidth = (i % 10 === 0 ? 2 : 1) * s;
-            ctx.beginPath();
-            ctx.moveTo(-bw, y); ctx.lineTo(-10 * s, y); ctx.moveTo(10 * s, y); ctx.lineTo(bw, y);
-            ctx.stroke();
-            if (i % 10 === 0) {
-                ctx.fillText(String(Math.abs(i)), -bw - 14 * s, y);
-                ctx.fillText(String(Math.abs(i)), bw + 14 * s, y);
-            }
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        const w = Math.max(200, canvas.clientWidth || 232), h = 196;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = h + 'px';
         }
-        ctx.restore();
+        const g = canvas.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, w, h);
+        const cx = w / 2, cy = (h - 22) / 2, ppd = (h - 22) / 34;   // 34 degrees of pitch on screen
 
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        const ra = radius * 0.85;
-        ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2 * s;
-        ctx.beginPath(); ctx.arc(0, 0, ra, -150 * Math.PI / 180, -30 * Math.PI / 180); ctx.stroke();
-        [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60].forEach((a) => {
-            const r = (a - 90) * Math.PI / 180;
-            const tl = (Math.abs(a) % 30 === 0 || a === 0 ? 10 : 6) * s;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(r) * ra, Math.sin(r) * ra);
-            ctx.lineTo(Math.cos(r) * (ra - tl), Math.sin(r) * (ra - tl));
-            ctx.stroke();
+        g.save();
+        g.beginPath(); g.roundRect ? g.roundRect(0, 0, w, h, 16) : g.rect(0, 0, w, h); g.clip();
+
+        // Sky + terrain + ground rotate with roll and slide with pitch
+        g.save();
+        g.translate(cx, cy); g.rotate(-roll * Math.PI / 180);
+        const off = pitch * ppd, R = Math.max(w, h) * 2, X = Math.hypot(w, h) / 2 + 12, hdg0 = ((disp.yaw % 360) + 360) % 360, pan = hdg0 * 3.2;
+        const sky = g.createLinearGradient(0, off - R, 0, off);
+        sky.addColorStop(0, '#04122e'); sky.addColorStop(0.55, '#0d3f8f'); sky.addColorStop(1, '#7fc8ff');
+        g.fillStyle = sky; g.fillRect(-R, off - R, R * 2, R);
+
+        // Ridged noise: deterministic, pans with heading so the terrain slides like the real horizon
+        const ridge = (x, s) => {
+            const a = 1 - Math.abs(Math.sin(x * 0.021 * s + 1.3)), b = 1 - Math.abs(Math.sin(x * 0.047 * s + 4.1));
+            return 0.62 * a * a + 0.38 * b * b * b;
+        };
+        const mountains = (amp, scale, seed, fill, edge) => {
+            g.beginPath(); g.moveTo(-X, off + 2);
+            for (let x = -X; x <= X; x += 3) g.lineTo(x, off - amp * ridge(x + pan * seed + seed * 311, scale));
+            g.lineTo(X, off + 2); g.closePath();
+            const mg = g.createLinearGradient(0, off - amp, 0, off);
+            mg.addColorStop(0, fill[0]); mg.addColorStop(1, fill[1]);
+            g.fillStyle = mg; g.fill();
+            g.strokeStyle = edge; g.lineWidth = 0.8; g.stroke();
+        };
+        mountains(30, 0.7, 0.55, ['rgba(120,150,205,0.38)', 'rgba(190,220,255,0.12)'], 'rgba(220,235,255,0.35)');   // far, hazy
+        mountains(22, 1.1, 0.8, ['rgba(55,78,120,0.55)', 'rgba(95,130,180,0.2)'], 'rgba(200,225,255,0.3)');          // mid
+        mountains(13, 1.9, 1.0, ['rgba(26,40,66,0.62)', 'rgba(60,85,120,0.25)'], 'rgba(190,215,250,0.25)');          // near
+
+        const gnd = g.createLinearGradient(0, off, 0, off + R);
+        gnd.addColorStop(0, '#a8793f'); gnd.addColorStop(0.16, '#6a4a25'); gnd.addColorStop(0.55, '#33220f'); gnd.addColorStop(1, '#120a04');
+        g.fillStyle = gnd; g.fillRect(-R, off, R * 2, R);
+
+        // Terrain relief on the ground: perspective ridge bands that widen toward the viewer
+        let prev = null;
+        for (let k = 0; k <= 8; k++) {
+            const y0 = off + 2 + k * k * 1.9, a = 0.8 + k * 0.75, pts = [];
+            for (let x = -X; x <= X; x += 4) pts.push([x, y0 + a * (ridge(x * (1.6 - k * 0.1) + pan * (0.5 + k * 0.12) + k * 97, 1.4) - 0.5) * 2]);
+            if (prev) {
+                g.beginPath(); g.moveTo(prev[0][0], prev[0][1]);
+                prev.forEach((p) => g.lineTo(p[0], p[1]));
+                for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1]);
+                g.closePath();
+                g.fillStyle = k % 2 ? 'rgba(20,12,4,0.22)' : 'rgba(255,214,150,0.07)'; g.fill();
+            }
+            g.strokeStyle = `rgba(255,225,170,${0.14 - k * 0.012})`; g.lineWidth = 0.7;
+            g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
+            prev = pts;
+        }
+        const glow = g.createLinearGradient(0, off - 14, 0, off + 14);
+        glow.addColorStop(0, 'rgba(255,255,255,0)'); glow.addColorStop(0.5, 'rgba(255,255,255,0.5)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = glow; g.fillRect(-R, off - 14, R * 2, 28);
+        g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-R, off); g.lineTo(R, off); g.stroke();
+
+        // Pitch ladder: tick every 2.5 deg, bar every 5, long bar + number every 10
+        g.fillStyle = '#fff'; g.strokeStyle = 'rgba(255,255,255,0.92)'; g.font = '700 9px SFMono-Regular, Consolas, monospace';
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,0.65)'; g.shadowBlur = 3;
+        for (let i = -40; i <= 40; i += 2.5) {
+            if (!i) continue;
+            const y = off - i * ppd, major = i % 10 === 0, mid = i % 5 === 0, half = major ? 32 : mid ? 18 : 8;
+            if (y < -cy - 10 || y > h) continue;
+            g.lineWidth = major ? 1.7 : mid ? 1.2 : 0.8;
+            g.beginPath(); g.moveTo(-half, y); g.lineTo(-7, y); g.moveTo(7, y); g.lineTo(half, y); g.stroke();
+            if (major) { g.fillText(String(Math.abs(i)), -half - 11, y); g.fillText(String(Math.abs(i)), half + 11, y); }
+        }
+        g.restore();
+
+        // Top and bottom shading (cockpit glass)
+        const top = g.createLinearGradient(0, 0, 0, h * 0.42);
+        top.addColorStop(0, 'rgba(0,0,0,0.78)'); top.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = top; g.fillRect(0, 0, w, h * 0.42);
+        const bot = g.createLinearGradient(0, h, 0, h * 0.5);
+        bot.addColorStop(0, 'rgba(0,0,0,0.85)'); bot.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = bot; g.fillRect(0, h * 0.5, w, h * 0.5);
+
+        // Roll scale (fixed ticks, rotating pointer)
+        g.save(); g.translate(cx, cy);
+        const ra = (h - 22) * 0.46;
+        g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.4; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 3;
+        g.beginPath(); g.arc(0, 0, ra, -150 * Math.PI / 180, -30 * Math.PI / 180); g.stroke();
+        Array.from({ length: 25 }, (_, i) => (i - 12) * 5).forEach((a) => {
+            const r = (a - 90) * Math.PI / 180, tl = Math.abs(a) % 30 === 0 ? 10 : a % 10 === 0 ? 7 : 4;
+            g.beginPath(); g.moveTo(Math.cos(r) * ra, Math.sin(r) * ra); g.lineTo(Math.cos(r) * (ra - tl), Math.sin(r) * (ra - tl)); g.stroke();
         });
-        ctx.rotate(-roll * Math.PI / 180);
-        ctx.fillStyle = '#e11d48';
-        ctx.beginPath(); ctx.moveTo(0, -ra + 2 * s); ctx.lineTo(-7 * s, -ra + 14 * s); ctx.lineTo(7 * s, -ra + 14 * s); ctx.closePath(); ctx.fill();
-        ctx.restore();
+        g.rotate(-roll * Math.PI / 180);
+        g.fillStyle = '#fbbf24';
+        g.beginPath(); g.moveTo(0, -ra + 1); g.lineTo(-6, -ra + 12); g.lineTo(6, -ra + 12); g.closePath(); g.fill();
+        g.restore();
 
-        ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3.5 * s;
-        ctx.beginPath();
-        ctx.moveTo(w / 2 - 40 * s, h / 2); ctx.lineTo(w / 2 - 15 * s, h / 2); ctx.lineTo(w / 2 - 15 * s, h / 2 + 8 * s);
-        ctx.moveTo(w / 2 + 40 * s, h / 2); ctx.lineTo(w / 2 + 15 * s, h / 2); ctx.lineTo(w / 2 + 15 * s, h / 2 + 8 * s);
-        ctx.moveTo(w / 2 - 2 * s, h / 2); ctx.lineTo(w / 2 + 2 * s, h / 2);
-        ctx.moveTo(w / 2, h / 2 - 2 * s); ctx.lineTo(w / 2, h / 2 + 2 * s);
-        ctx.stroke();
-        ctx.restore();
+        // Aircraft symbol
+        g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 4;
+        g.strokeStyle = '#fbbf24'; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(cx - 46, cy); g.lineTo(cx - 16, cy); g.lineTo(cx - 16, cy + 7); g.moveTo(cx + 46, cy); g.lineTo(cx + 16, cy); g.lineTo(cx + 16, cy + 7); g.stroke();
+        g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(cx, cy, 2.4, 0, 7); g.fill();
 
-        ctx.strokeStyle = '#475569'; ctx.lineWidth = 4 * s;
-        ctx.beginPath(); ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2); ctx.stroke();
+        // Speed tape (left) and altitude tape (right): each in its own colour, label and value above the box
+        const tape = (side, value, ppu, step, label, color, extra) => {
+            const tw = 44, x0 = side === 'l' ? 0 : w - tw, yTop = 22, yBot = h - 30, mid = (yTop + yBot) / 2;
+            g.shadowBlur = 0;
+            const bg = g.createLinearGradient(0, yTop, 0, yBot);
+            bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(0.2, 'rgba(0,0,0,0.5)'); bg.addColorStop(0.8, 'rgba(0,0,0,0.5)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = bg; g.fillRect(x0, yTop, tw, yBot - yTop);
+            g.fillStyle = color; g.globalAlpha = 0.55; g.fillRect(side === 'l' ? x0 + tw - 1.5 : x0, yTop + 6, 1.5, yBot - yTop - 12); g.globalAlpha = 1;
+            g.save(); g.beginPath(); g.rect(x0, yTop, tw, yBot - yTop); g.clip();
+            g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 1; g.font = '700 8px SFMono-Regular, Consolas, monospace';
+            g.textAlign = side === 'l' ? 'left' : 'right'; g.textBaseline = 'middle';
+            const span = (yBot - yTop) / 2 / ppu, v0 = Math.floor((value - span) / step) * step;
+            for (let v = v0; v <= value + span + step; v += step) {
+                const y = mid - (v - value) * ppu, major = Math.round(v / step) % 5 === 0;
+                const xa = side === 'l' ? x0 + tw : x0, xb = side === 'l' ? xa - (major ? 9 : 5) : xa + (major ? 9 : 5);
+                g.beginPath(); g.moveTo(xa, y); g.lineTo(xb, y); g.stroke();
+                if (major) g.fillText(String(Math.round(v)), side === 'l' ? x0 + 4 : x0 + tw - 4, y);
+            }
+            g.restore();
+            // Value box with pointer
+            const bh = 20, bw = tw + 4, bx = side === 'l' ? x0 : x0 - 4;
+            g.fillStyle = 'rgba(3,8,18,0.96)'; g.strokeStyle = color; g.lineWidth = 1.5;
+            g.beginPath();
+            if (side === 'l') { g.moveTo(bx, mid - bh / 2); g.lineTo(bx + bw - 6, mid - bh / 2); g.lineTo(bx + bw, mid); g.lineTo(bx + bw - 6, mid + bh / 2); g.lineTo(bx, mid + bh / 2); }
+            else { g.moveTo(bx + bw, mid - bh / 2); g.lineTo(bx + 6, mid - bh / 2); g.lineTo(bx, mid); g.lineTo(bx + 6, mid + bh / 2); g.lineTo(bx + bw, mid + bh / 2); }
+            g.closePath(); g.fill(); g.stroke();
+            g.fillStyle = color; g.font = '800 13px SFMono-Regular, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(value >= 100 ? String(Math.round(value)) : value.toFixed(1), bx + bw / 2 + (side === 'l' ? -2 : 2), mid + 0.5);
+            // Label chip above the box, climb chip below it (dark backing so they never mix with the scale)
+            const chip = (txt, y, col, font) => {
+                g.font = font; const cw = Math.min(tw - 2, g.measureText(txt).width + 8);
+                g.fillStyle = 'rgba(3,8,18,0.88)'; g.beginPath(); g.roundRect ? g.roundRect(x0 + tw / 2 - cw / 2, y - 6, cw, 12, 6) : g.rect(x0 + tw / 2 - cw / 2, y - 6, cw, 12); g.fill();
+                g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x0 + tw / 2, y + 0.5);
+            };
+            chip(label, mid - bh / 2 - 11, color, '800 8px system-ui, sans-serif');
+            if (extra) chip(extra.text, mid + bh / 2 + 11, extra.color, '800 8px SFMono-Regular, Consolas, monospace');
+        };
+        const spd = T.as > 0.5 ? T.as : T.gs;
+        tape('l', spd || 0, 7, 1, T.as > 0.5 ? 'IAS m/s' : 'GS m/s', '#4ade80');
+        tape('r', T.altRel || 0, 3.4, 5, 'ALT m', '#f0abfc', { text: (T.climb >= 0 ? '▲ ' : '▼ ') + Math.abs(T.climb || 0).toFixed(1) + ' m/s', color: T.climb >= 0 ? '#34d399' : '#fb923c' });
+
+        // Heading strip
+        const hy = h - 22, hd = ((disp.yaw % 360) + 360) % 360, pxd = 3.2;
+        g.shadowBlur = 0; g.fillStyle = 'rgba(2,6,16,0.82)'; g.fillRect(0, hy, w, 22);
+        g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, hy); g.lineTo(w, hy); g.stroke();
+        g.save(); g.beginPath(); g.rect(0, hy, w, 22); g.clip();
+        g.font = '700 8px SFMono-Regular, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (let a = Math.floor((hd - w / 2 / pxd) / 5) * 5; a <= hd + w / 2 / pxd + 5; a += 5) {
+            const x = cx + (a - hd) * pxd, n = ((a % 360) + 360) % 360, card = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n];
+            g.strokeStyle = 'rgba(255,255,255,0.7)';
+            g.beginPath(); g.moveTo(x, hy + 1); g.lineTo(x, hy + (n % 10 === 0 ? 7 : 4)); g.stroke();
+            if (card) { g.fillStyle = card === 'N' ? '#f87171' : '#fff'; g.font = '800 9px system-ui, sans-serif'; g.fillText(card, x, hy + 15); }
+            else if (n % 30 === 0) { g.fillStyle = '#c3cddc'; g.font = '700 8px SFMono-Regular, Consolas, monospace'; g.fillText(String(n), x, hy + 15); }
+        }
+        g.restore();
+        g.fillStyle = 'rgba(4,10,22,0.95)'; g.strokeStyle = '#fbbf24'; g.lineWidth = 1.2;
+        g.beginPath(); g.rect(cx - 17, hy + 2, 34, 15); g.fill(); g.stroke();
+        g.fillStyle = '#fbbf24'; g.font = '800 10px SFMono-Regular, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(Math.round(hd) % 360).padStart(3, '0') + '°', cx, hy + 10);
+        g.restore();
+
+        g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 1;
+        g.beginPath(); g.roundRect ? g.roundRect(0.5, 0.5, w - 1, h - 1, 16) : g.rect(0.5, 0.5, w - 1, h - 1); g.stroke();
     }
 
     // ----------------------------------------------------------------------
@@ -792,7 +1002,38 @@
         drawPFD(disp.roll, disp.pitch);
         if (three.ready) three.render();
         Studio.frame(now);
+        syncFrame();
+        Esc.frame(now);
+        Health.frame(now);
         if (now - lastUi > 90) { lastUi = now; updateUi(now); }
+    }
+
+    // Crystal bezel around the map: the frame is cut by a rounded hole that follows the columns, top bar and toolbar
+    let frameKey = '';
+    function syncFrame() {
+        const box = document.querySelector('.flight-sim-container');
+        const fr = $('mapFrame'), win = $('mapWindow');
+        if (!box || !fr || !win) return;
+        const c = box.getBoundingClientRect();
+        const colEdge = (side) => {
+            const col = document.querySelector('.' + side + '-column');
+            if (!col || col.classList.contains('off')) return 14;
+            const r = col.getBoundingClientRect();
+            return Math.max(14, side === 'left' ? r.right - c.left + 12 : c.right - r.left + 12);
+        };
+        const tb = $('toolbar').getBoundingClientRect(), top = document.querySelector('.top-status-bar').getBoundingClientRect();
+        const x = Math.round(colEdge('left')), y = Math.round(Math.max(44, top.bottom - c.top + 8));
+        const w = Math.round(c.width - x - colEdge('right')), h = Math.round(Math.max(120, tb.top - c.top - 8 - y));
+        const key = [c.width, c.height, x, y, w, h].join(',');
+        if (key === frameKey) return;
+        frameKey = key;
+        const rad = 30, W = Math.round(c.width), H = Math.round(c.height);
+        const d = `M0 0H${W}V${H}H0Z M${x + rad} ${y}H${x + w - rad}A${rad} ${rad} 0 0 1 ${x + w} ${y + rad}V${y + h - rad}A${rad} ${rad} 0 0 1 ${x + w - rad} ${y + h}H${x + rad}A${rad} ${rad} 0 0 1 ${x} ${y + h - rad}V${y + rad}A${rad} ${rad} 0 0 1 ${x + rad} ${y}Z`;
+        const url = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><path fill-rule='evenodd' d='${d}'/></svg>`)}")`;
+        fr.style.webkitMaskImage = fr.style.maskImage = url;
+        fr.style.webkitMaskSize = fr.style.maskSize = `${W}px ${H}px`;
+        fr.style.webkitMaskRepeat = fr.style.maskRepeat = 'no-repeat';
+        Object.assign(win.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     }
 
     // 1 Hz bookkeeping: rates, retries
@@ -800,7 +1041,10 @@
         link.bps = link.bytes - link.lastBytes; link.lastBytes = link.bytes;
         link.mps = link.count - link.lastCount; link.lastCount = link.count;
         // If the stream never started, ask again a few times
-        if (session && session.kind === 'serial' && T.sys != null && !T.hasAtt && T.retries < 4 && performance.now() - T.lastHB < 3000) {
+        if (session && session.kind !== 'demo' && T.lastHB) {
+            if (performance.now() - T.lastHB > 8000) Logger.linkLost(); else Logger.linkBack();
+        }
+        if (session && session.kind !== 'demo' && T.sys != null && !T.hasAtt && T.retries < 4 && performance.now() - T.lastHB < 3000) {
             T.retries++;
             requestStreams();
         }
@@ -817,11 +1061,25 @@
         syncButtons();
 
         const hasSerial = 'serial' in navigator;
-        if (!hasSerial) { $('serialWarn').hidden = false; $('connectBtnStart').disabled = true; }
+        const setLink = (v) => {
+            const udp = v === 'udp';
+            $('linkSelect').value = v;
+            document.querySelectorAll('#linkTabs button').forEach((b) => b.classList.toggle('on', b.dataset.link === v));
+            $('serialFields').hidden = udp; $('udpFields').hidden = !udp;
+            $('baudSelect').hidden = udp; $('udpPort').hidden = !udp;
+            $('connectBtnStart').textContent = udp ? 'Connect via UDP' : 'Connect via USB / Serial';
+            $('connectBtnStart').disabled = !udp && !hasSerial;
+            $('serialWarn').hidden = udp || hasSerial;
+        };
+        setLink('serial');
+        document.querySelectorAll('#linkTabs button').forEach((b) => b.addEventListener('click', () => setLink(b.dataset.link)));
+        $('linkSelect').addEventListener('change', (e) => setLink(e.target.value));
+        $('udpPortStart').addEventListener('input', (e) => { $('udpPort').value = e.target.value; });
+        $('udpPort').addEventListener('input', (e) => { $('udpPortStart').value = e.target.value; });
 
-        $('connectBtnStart').addEventListener('click', () => onConnectClick('baudSelectStart'));
+        $('connectBtnStart').addEventListener('click', () => onConnectClick('start'));
         $('demoBtnStart').addEventListener('click', startDemo);
-        $('btnConnect').addEventListener('click', () => onConnectClick('baudSelect'));
+        $('btnConnect').addEventListener('click', () => onConnectClick('bar'));
         $('btnDemo').addEventListener('click', () => (session && session.kind === 'demo' ? disconnect() : startDemo()));
         $('baudSelectStart').addEventListener('change', (e) => { $('baudSelect').value = e.target.value; });
         $('baudSelect').addEventListener('change', (e) => { $('baudSelectStart').value = e.target.value; });
@@ -838,15 +1096,49 @@
         Params.init({
             send,
             target: () => ({ target_system: T.sys, target_component: T.comp || 1 }),
-            connected: () => !!session && session.kind === 'serial' && T.sys != null,
+            connected: () => !!session && session.kind !== 'demo' && T.sys != null,
             armed: () => !!T.armed
         });
         $('btnParams').addEventListener('click', () => Params.toggle());
+        Logger.init();
+        const setCol = (side, on) => {
+            document.querySelector('.' + side + '-column').classList.toggle('off', !on);
+            $(side === 'left' ? 'toggleLeft' : 'toggleRight').classList.toggle('off', !on);
+            try { localStorage.setItem('mav.col.' + side, on ? '1' : '0'); } catch (e) { /* private mode */ }
+        };
+        ['left', 'right'].forEach((side) => {
+            let on = true;
+            try { on = localStorage.getItem('mav.col.' + side) !== '0'; } catch (e) { /* ignore */ }
+            setCol(side, on);
+            $(side === 'left' ? 'toggleLeft' : 'toggleRight').addEventListener('click', () => setCol(side, document.querySelector('.' + side + '-column').classList.contains('off')));
+        });
+        document.querySelectorAll('.side-column .panel-title').forEach((t) => t.addEventListener('click', () => t.parentElement.classList.toggle('collapsed')));
+        const ICONS = {
+            'LINK': 'M4 20v-3M9 20v-7M14 20v-11M19 20V4', 'FLIGHT TIME': 'M12 7v5l3 2M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0', 'GPS': 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3',
+            'ALT (REL)': 'M12 19V5M6 11l6-6 6 6M4 21h16', 'ALT (MSL)': 'M3 20l6-10 4 6 3-4 5 8z', 'GROUND SPD': 'M4 12h13M13 7l5 5-5 5M4 6h6M4 18h6',
+            'AIRSPEED': 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8', 'CLIMB': 'M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4',
+            'THROTTLE': 'M4 18a8 8 0 1 1 16 0M12 18l4-6', 'HOME DIST': 'M3 11l9-8 9 8M5 10v10h14V10', 'POSITION': 'M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5'
+        };
+        document.querySelectorAll('.stat-row-lbl').forEach((l) => {
+            const d = ICONS[l.textContent.trim()];
+            if (d) l.insertAdjacentHTML('afterbegin', `<svg class="st-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`);
+        });
+        const bindSection = (btnId, mod, panelId, side) => $(btnId).addEventListener('click', () => {
+            const on = mod.toggle();
+            $(btnId).classList.toggle('active', on);
+            if (on) { setCol(side, true); $(panelId).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+        bindSection('btnEsc', Esc, 'escPanel', 'left');
+        bindSection('btnHealth', Health, 'healthPanel', 'right');
 
         if (hasSerial) {
             navigator.serial.addEventListener('disconnect', () => { if (session && session.kind === 'serial') disconnect(); });
         }
-        window.addEventListener('beforeunload', () => { if (session && session.kind === 'demo') clearInterval(session.timer); });
+        window.addEventListener('beforeunload', () => {
+            if (!session) return;
+            if (session.kind === 'demo') clearInterval(session.timer);
+            else if (session.kind === 'udp') { session.closing = true; session.ws.close(); }
+        });
 
         requestAnimationFrame(frame);
     }

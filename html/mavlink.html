@@ -21,14 +21,36 @@
             <h2>Connect Autopilot</h2>
             <p>Plug in a Pixhawk / ArduPilot / PX4 over USB or a telemetry radio. Attitude, position, power and servo outputs are decoded live in your browser. Nothing leaves this page.</p>
 
-            <label class="field-lbl" for="baudSelectStart">Baud rate</label>
-            <select id="baudSelectStart" class="mav-select">
-                <option value="115200" selected>115200 (USB default)</option>
-                <option value="57600">57600 (SiK radio)</option>
-                <option value="921600">921600</option>
-                <option value="230400">230400</option>
-                <option value="460800">460800</option>
-            </select>
+            <div class="link-tabs" id="linkTabs">
+                <button type="button" class="on" data-link="serial">USB / Serial</button>
+                <button type="button" data-link="udp">UDP / Network</button>
+            </div>
+
+            <div id="serialFields">
+                <label class="field-lbl" for="baudSelectStart">Baud rate</label>
+                <select id="baudSelectStart" class="mav-select">
+                    <option value="115200" selected>115200 (USB default)</option>
+                    <option value="57600">57600 (SiK radio)</option>
+                    <option value="921600">921600</option>
+                    <option value="230400">230400</option>
+                    <option value="460800">460800</option>
+                </select>
+            </div>
+
+            <div id="udpFields" hidden>
+                <label class="field-lbl" for="udpPortStart">UDP port (listen)</label>
+    
+                <input id="udpPortStart" class="mav-select" type="number" min="1" max="65535" value="14550" list="udpPorts">
+                <datalist id="udpPorts">
+                    <option value="14550" label="QGC / Mission Planner / MAVProxy default"></option>
+                    <option value="14551" label="Second GCS output"></option>
+                    <option value="14540" label="PX4 SITL"></option>
+                    <option value="14445" label="Companion / mavlink-router"></option>
+                </datalist>
+                <label class="field-lbl" for="udpRemote">Vehicle address <span class="opt">(optional, e.g. 192.168.4.1:14550)</span></label>
+                <input id="udpRemote" class="mav-select" type="text" placeholder="Only if the vehicle waits for you to talk first" spellcheck="false">
+                <p class="link-note">Browsers cannot open UDP sockets or start programs. Double-click <code>MAVLink-Live.bat</code> in the site folder: it starts the bridge and opens this page at <code>localhost:5799</code>, then press Connect.</p>
+            </div>
 
             <button class="file-btn mav-btn-main" id="connectBtnStart" type="button">Connect via USB / Serial</button>
             <button class="ghost-btn" id="demoBtnStart" type="button">No hardware? Run demo flight</button>
@@ -43,6 +65,8 @@
 
         <div id="simMap" class="sim-map"></div>
         <div class="map-vignette"></div>
+        <div class="map-frame" id="mapFrame"></div>
+        <div class="map-window" id="mapWindow"></div>
 
         <!-- Top bar -->
         <div class="top-status-bar">
@@ -72,6 +96,9 @@
         <button class="recenter-btn tool-3" id="btnInspect" type="button" title="Plot Studio">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         </button>
+
+        <button class="col-toggle left" id="toggleLeft" type="button" title="Show / hide left panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="col-toggle right" id="toggleRight" type="button" title="Show / hide right panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
 
         <!-- Left column -->
         <div class="side-column left-column">
@@ -105,6 +132,10 @@
                 </div>
             </div>
 
+            <div class="side-panel" id="escPanel" hidden>
+                <div class="panel-title">ESC TELEMETRY <span class="panel-aside"></span></div>
+            </div>
+
         </div>
 
         <!-- Right column -->
@@ -128,28 +159,14 @@
             </div>
 
             <div class="pfd-overlay-container" style="order: 2;">
-                <div class="hud-corner top-left"></div>
-                <div class="hud-corner top-right"></div>
-                <div class="hud-corner bottom-left"></div>
-                <div class="hud-corner bottom-right"></div>
-                <div class="hud-header">ATTITUDE</div>
-                <div class="pfd-canvas-wrapper">
-                    <canvas id="pfdCanvas" width="240" height="240"></canvas>
-                </div>
-                <div class="pfd-stats-mini">
-                    <div class="stat-group alt-group">
-                        <span class="stat-lbl">ALTITUDE</span>
-                        <div class="stat-value-container"><span id="pfd-alt" class="stat-val">0.0</span><span class="stat-unit">m</span></div>
-                    </div>
-                    <div class="hud-divider"></div>
-                    <div class="stat-group hdg-group">
-                        <span class="stat-lbl">HEADING</span>
-                        <div class="stat-value-container"><span id="pfd-hdg" class="stat-val">000</span><span class="stat-unit">°</span></div>
-                    </div>
-                </div>
+                <canvas id="pfdCanvas" class="pfd-full"></canvas>
             </div>
 
-            <div class="side-panel" id="msgPanel" style="order: 3;">
+            <div class="side-panel" id="healthPanel" style="order: 3;" hidden>
+                <div class="panel-title">VIBRATION · EKF <span class="panel-aside"></span></div>
+            </div>
+
+            <div class="side-panel" id="msgPanel" style="order: 4;">
                 <div class="panel-title">VEHICLE MESSAGES</div>
                 <div class="status-log" id="statusLog"><div class="empty-note">No messages yet.</div></div>
             </div>
@@ -158,10 +175,16 @@
 
         <!-- Bottom toolbar -->
         <div class="playback-timeline-toolbar mav-toolbar" id="toolbar">
+            <div class="esc-dials" id="escDials" hidden></div>
             <button class="tb-btn tb-main" id="btnConnect" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6M8 8h8v4a4 4 0 0 1-8 0zM12 16v6"/></svg>
                 <span id="btnConnectLbl">Connect</span>
             </button>
+            <select id="linkSelect" class="mav-select compact" title="Link type">
+                <option value="serial" selected>USB</option>
+                <option value="udp">UDP</option>
+            </select>
+            <input id="udpPort" class="mav-select compact" type="number" min="1" max="65535" value="14550" title="UDP port" list="udpPorts" hidden>
             <select id="baudSelect" class="mav-select compact" title="Baud rate">
                 <option value="115200" selected>115200</option>
                 <option value="57600">57600</option>
@@ -175,6 +198,15 @@
             </button>
             <button class="tb-btn tb-params" id="btnParams" type="button" title="Read and write autopilot parameters">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Params
+            </button>
+            <button class="tb-btn tb-esc" id="btnEsc" type="button" title="ESC telemetry: RPM, current, voltage, temperature">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.2"/></svg>ESC
+            </button>
+            <button class="tb-btn tb-health" id="btnHealth" type="button" title="Vibration and EKF health">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>EKF
+            </button>
+            <button class="tb-btn tb-log" id="btnLog" type="button" title="Flight logs: recorded in the background and saved automatically">
+                <span class="rec-dot"></span>LOG <span class="log-size">0 KB</span>
             </button>
 
             <span class="tb-sep"></span>
@@ -198,12 +230,16 @@
 
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script>if (location.protocol === 'file:') document.write('<script src="../scripts/modelsEmbedded.js"><\/script>');</script>
+    <script src="../scripts/vendor/three.min.js"></script>
+    <script src="../scripts/vendor/GLTFLoader.js"></script>
     <script src="../scripts/mavlinkDefs.js"></script>
     <script src="../scripts/mavlinkCore.js"></script>
     <script src="../scripts/mavlinkStudio.js"></script>
     <script src="../scripts/mavlinkParams.js"></script>
+    <script src="../scripts/mavlinkEsc.js"></script>
+    <script src="../scripts/mavlinkHealth.js"></script>
+    <script src="../scripts/mavlinkLogger.js"></script>
     <script src="../scripts/mavlinkApp.js"></script>
 </body>
 </html>

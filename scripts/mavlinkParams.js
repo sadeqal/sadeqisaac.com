@@ -285,5 +285,13 @@
         if (ui) { setStatus('Not loaded.'); refilter(); }
     }
 
-    root.Params = { init: (o) => { io = o; }, ingest, toggle, reset };
+    function text() {
+        if (!params.size || (total && params.size < total)) return '';
+        return [...params.values()].sort((a, b) => (a.name < b.name ? -1 : 1)).map((p) => `${p.name},${fmt(p.value, p.type)}`).join('\n') + '\n';
+    }
+    function autoLoad() {
+        if (!params.size && !loading && io && io.connected() && !io.armed()) requestAll();
+    }
+
+    root.Params = { init: (o) => { io = o; }, ingest, toggle, reset, text, autoLoad };
 })(window);
